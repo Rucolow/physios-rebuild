@@ -12,5 +12,5 @@ export default async function PlayerPage({ params }: { params: Promise<{ token: 
   const player = await playerByToken(token)
   if (!player) notFound()
   const [day, stage] = await Promise.all([loadPlayerDay(player, null), loadPlayerStage(player)])
-  return <PlayerHome token={token} name={player.given_name} day={day} stage={stage} />
+  return <PlayerHome token={token} name={[player.family_name, player.given_name].join(' ')} day={day} stage={stage} />
 }

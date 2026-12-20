@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, Shield, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, House, CalendarDays, Users, type LucideIcon } from 'lucide-react'
 
 export interface TrainerNavEntry {
   href: string
@@ -8,11 +8,11 @@ export interface TrainerNavEntry {
 
 /** 下部ナビ。中央（左二つと右二つの間）に録音のボタンが入る */
 export const NAV_LEFT: TrainerNavEntry[] = [
-  { href: '/dashboard', label: 'ダッシュボード', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'ホーム', icon: House },
   { href: '/players', label: '選手', icon: Users },
 ]
 export const NAV_RIGHT: TrainerNavEntry[] = [
-  { href: '/team', label: 'チーム', icon: Shield },
+  { href: '/team', label: 'チーム', icon: CalendarDays },
   { href: '/knowledge', label: 'ナレッジ', icon: BookOpen },
 ]
 

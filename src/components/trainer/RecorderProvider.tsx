@@ -18,7 +18,7 @@ const SILENT_MESSAGE = 'マイクから音が届いていませんでした。�
 interface RecorderApi {
   state: State
   sec: number
-  level: number
+  levels: number[]
   /** 録音を始めてから一度も音が届いていない（マイクが無音を返している） */
   silent: boolean
   /** 押し始め。マイクの用意ができてから録音が始まる */
@@ -51,7 +51,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const [state, setState] = useState<State>('idle')
   const [sec, setSec] = useState(0)
-  const [level, setLevel] = useState(0)
+  const [levels, setLevels] = useState<number[]>([])
   const [silent, setSilent] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [typing, setTyping] = useState(false)
@@ -128,13 +128,18 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const noSound = () => measuringSince > 0 && Date.now() - measuringSince > SILENT_AFTER_MS && maxPeak <= SILENT_PEAK
     void ctx.resume().catch(() => {})
     setSilent(false)
+    setLevels([])
+    let sampled=0
     const tick = () => {
       if (ctx.state === 'running' && !measuringSince) measuringSince = Date.now()
       analyser.getByteTimeDomainData(buf)
       let peak = 0
       for (const v of buf) peak = Math.max(peak, Math.abs(v - 128))
       maxPeak = Math.max(maxPeak, peak)
-      setLevel(Math.min(1, peak / 64))
+      if(performance.now()-sampled>=40) {
+        sampled=performance.now()
+        setLevels(previous=>[...previous.slice(-54),Math.min(1,peak/64)])
+      }
       setSilent(noSound())
       raf = requestAnimationFrame(tick)
     }
@@ -186,7 +191,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ state, sec, level, silent, press: () => void press(), release, openText: () => setTyping(true) }}>
+    <Ctx.Provider value={{ state, sec, levels, silent, press: () => void press(), release, openText: () => setTyping(true) }}>
       {children}
       {message && state === 'idle' && (
         <p

@@ -53,7 +53,7 @@ export default function PreviewDigest() {
       <div className="pb-nav md:pb-0">
         <DigestView preview dateLabel={{ full: '2026年11月4日', wd: '水曜日' }} pending={items} resolved={[]} failed={[]} ctx={ctx} />
       </div>
-      <TrainerNav />
+      <TrainerNav date={ctx.today} />
     </div>
     </RecorderProvider>
   )

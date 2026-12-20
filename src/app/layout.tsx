@@ -4,7 +4,9 @@ import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/noto-sans-jp/wght.css'
 import '@fontsource-variable/jetbrains-mono/wght.css'
+import '@fontsource/barlow-condensed/latin-700.css'
 import './globals.css'
+import './performance.css'
 
 export const metadata: Metadata = {
   title: 'PHYSIOS',
@@ -19,7 +21,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#080E1F',
+  themeColor: '#080E17',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

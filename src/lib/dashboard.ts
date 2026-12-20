@@ -25,6 +25,10 @@ export interface DashboardSlot {
 }
 
 export interface DashboardData {
+  today: string
+  team: string
+  draftCount: number
+  full: number
   date: string
   weekday: string
   metrics: { id: string; label: string; value: number; unit: string; tone: Signal | null }[]
@@ -41,7 +45,6 @@ export interface DashboardData {
 }
 
 const KIND_LABEL = { match: '試合', training: 'チーム練習', off: 'オフ' } as const
-
 
 /** ダッシュボードの材料。数字と状態は全てデータからその場で出す */
 export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
@@ -67,12 +70,20 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
   const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]))
 
   const [st, { data: watch }, { data: drafts }, { data: events }, { data: rx }, { data: reports }] = await Promise.all([
-    playerStates((players ?? []).map((p) => p.id), today),
+    playerStates(
+      (players ?? []).map((p) => p.id),
+      today,
+    ),
     db.from('watch_period').select('player_id, added_at').in('player_id', ids).is('released_at', null),
-    db.from('draft').select('local_date, confirm_reason, answer').eq('trainer_id', trainer.id).eq('status', 'pending'),
+    db
+      .from('draft')
+      .select('local_date, confirm_reason, answer')
+      .eq('trainer_id', trainer.id)
+      .eq('status', 'pending')
+      .lte('local_date', today),
     db
       .from('team_event')
-      .select('id, team_id, kind, starts_at, opponent, home_away, note')
+      .select('id, team_id, kind, starts_at, opponent, home_away, venue, note')
       .in('team_id', teamIds)
       .is('replaced_by', null)
       .gte('starts_at', `${addDays(today, -1)}T00:00:00Z`)
@@ -82,7 +93,11 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
       .select('player_id, target_on, is_rest_day, items:prescription_item(done_at)')
       .in('player_id', ids)
       .in('target_on', [today, yesterday]),
-    db.from('condition_report').select('player_id, reported_on, pain_score').in('player_id', ids).gte('reported_on', addDays(today, -2)),
+    db
+      .from('condition_report')
+      .select('player_id, reported_on, pain_score, comment')
+      .in('player_id', ids)
+      .gte('reported_on', addDays(today, -2)),
   ])
 
   const count = (s: string) => [...st.status.values()].filter((x) => x.status === s).length
@@ -119,11 +134,17 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
   const nextIdx = todays.findIndex((e) => e.starts_at >= nowIso)
   const slots: DashboardSlot[] = todays.map((e, i) => ({
     id: e.id,
-    time: e.kind === 'off' ? '—' : eventTime(e.starts_at, tz) ?? '時刻未定',
+    time: e.kind === 'off' ? '—' : (eventTime(e.starts_at, tz) ?? '時刻未定'),
     title: e.kind === 'match' ? `vs ${e.opponent ?? '相手未定'}` : KIND_LABEL[e.kind as keyof typeof KIND_LABEL],
-    detail: [teamName.get(e.team_id), e.home_away === 'home' ? 'Home' : e.home_away === 'away' ? 'Away' : null, e.note]
-      .filter(Boolean)
-      .join(' ・ ') || null,
+    detail:
+      [
+        (teams ?? []).length > 1 ? teamName.get(e.team_id) : null,
+        e.venue,
+        e.home_away === 'home' ? 'Home' : e.home_away === 'away' ? 'Away' : null,
+        e.note,
+      ]
+        .filter(Boolean)
+        .join(' ・ ') || null,
     state: e.starts_at < nowIso && e.kind !== 'off' && eventTime(e.starts_at, tz) ? 'past' : i === nextIdx ? 'next' : 'later',
   }))
 
@@ -132,30 +153,64 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
   for (const p of players ?? []) {
     const y = (rx ?? []).find((r) => r.player_id === p.id && r.target_on === yesterday && !r.is_rest_day)
     const items = (y?.items ?? []) as { done_at: string | null }[]
-    const reps = (reports ?? []).filter((r) => r.player_id === p.id && r.pain_score !== null).sort((a, b) => a.reported_on.localeCompare(b.reported_on))
+    const reps = (reports ?? [])
+      .filter((r) => r.player_id === p.id && r.pain_score !== null)
+      .sort((a, b) => a.reported_on.localeCompare(b.reported_on))
     const last = reps.at(-1)
     const prev = reps.at(-2)
     if (last && prev && (last.pain_score ?? 0) > (prev.pain_score ?? 0)) {
-      alerts.push({ playerId: p.id, playerName: nameOf.get(p.id)!, note: null, tone: 'act', label: `痛み ${prev.pain_score}→${last.pain_score}` })
+      alerts.push({
+        playerId: p.id,
+        playerName: nameOf.get(p.id)!,
+        note: last.comment,
+        tone: 'act',
+        label: `痛み ${prev.pain_score}→${last.pain_score}`,
+      })
     } else if (items.length > 0) {
       const done = items.filter((i) => i.done_at).length
-      if (done === 0) alerts.push({ playerId: p.id, playerName: nameOf.get(p.id)!, note: `昨日 0/${items.length}`, tone: 'watch', label: '未実施' })
-      else if (done < items.length) alerts.push({ playerId: p.id, playerName: nameOf.get(p.id)!, note: `昨日 ${done}/${items.length}`, tone: 'watch', label: '一部実施' })
+      if (done === 0)
+        alerts.push({
+          playerId: p.id,
+          playerName: nameOf.get(p.id)!,
+          note: `昨日 0/${items.length}`,
+          tone: 'watch',
+          label: '未実施',
+        })
+      else if (done < items.length)
+        alerts.push({
+          playerId: p.id,
+          playerName: nameOf.get(p.id)!,
+          note: `昨日 ${done}/${items.length}`,
+          tone: 'watch',
+          label: '一部実施',
+        })
     }
   }
 
   const reported = new Set(alerts.map((a) => a.playerId))
   const watching = (watch ?? [])
     .filter((w) => !reported.has(w.player_id) && nameOf.has(w.player_id))
-    .map((w) => ({ playerId: w.player_id, playerName: nameOf.get(w.player_id)!, week: weekSince(w.added_at.slice(0, 10), today) }))
+    .map((w) => ({
+      playerId: w.player_id,
+      playerName: nameOf.get(w.player_id)!,
+      week: weekSince(w.added_at.slice(0, 10), today),
+    }))
 
   const delivered = (rx ?? []).filter((r) => r.target_on === today && !r.is_rest_day).length
   const menuGaps = eps
     .filter((e) => !e.position)
-    .map((e) => ({ playerId: e.player_id, playerName: nameOf.get(e.player_id) ?? '', kind: (e.protocol_id ? 'menu_row_not_set' : 'no_protocol') as 'menu_row_not_set' | 'no_protocol' }))
+    .map((e) => ({
+      playerId: e.player_id,
+      playerName: nameOf.get(e.player_id) ?? '',
+      kind: (e.protocol_id ? 'menu_row_not_set' : 'no_protocol') as 'menu_row_not_set' | 'no_protocol',
+    }))
 
   const d = jaDate(today)
   return {
+    today,
+    team: teams?.length === 1 ? teams[0].name : '全チーム',
+    draftCount: (drafts ?? []).length,
+    full: count('full'),
     date: d.full,
     weekday: d.wd,
     metrics: [
@@ -167,7 +222,12 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
     carried: {
       total: carriedRows.length,
       review: carriedRows.filter(needsAnswer).length,
-      oldest: carriedRows.length ? (() => { const o = jaDate(carriedRows.map((r) => r.local_date).sort()[0]); return o.md })() : null,
+      oldest: carriedRows.length
+        ? (() => {
+            const o = jaDate(carriedRows.map((r) => r.local_date).sort()[0])
+            return o.md
+          })()
+        : null,
     },
     todayReview: todayRows.filter(needsAnswer).length,
     alerts,

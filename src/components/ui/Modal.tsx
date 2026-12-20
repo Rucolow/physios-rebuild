@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { cva } from 'class-variance-authority'
-import { X } from 'lucide-react'
+import { X, ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -22,14 +22,40 @@ import { cn } from '@/lib/utils'
  * 保存中に閉じると結果が見えない。フッターの「やめる」は呼び出し側が `disabled={busy}` にする
  * （フッターの中身はここでは知らない）。スピナーは作らない——文言で足りる。
  */
-const content = cva('glass flex max-h-sheet flex-col overflow-hidden border border-layer-10 shadow-e3', { variants: {
-  placement: {
-    center: 'fixed left-1/2 top-1/2 z-modal w-modal -translate-x-1/2 -translate-y-1/2 rounded-sheet data-[state=open]:animate-scale-in',
-    sheet: 'fixed inset-x-0 bottom-0 z-modal rounded-t-sheet border-t pb-safe data-[state=open]:animate-slide-up',
-  }, width: { form: 'max-w-form', detail: 'max-w-detail', read: 'max-w-read' },
-}, defaultVariants: { placement: 'center', width: 'form' } })
-export function Modal({ open, onOpenChange, trigger, title, children, footer, placement = 'center', width = 'form', busy = false, busyLabel = '保存しています…', closeLabel = '閉じる' }: {
-  open?: boolean; onOpenChange?: (open: boolean) => void; trigger?: ReactNode; title: ReactNode; children: ReactNode; footer?: ReactNode; placement?: 'center' | 'sheet'; width?: 'form' | 'detail' | 'read'
+const content = cva('glass flex max-h-sheet flex-col overflow-hidden border border-layer-10 shadow-e3', {
+  variants: {
+    placement: {
+      review: 'fixed inset-0 z-modal review',
+      exercise: 'fixed inset-0 z-modal exercise',
+      center:
+        'fixed left-1/2 top-1/2 z-modal w-modal -translate-x-1/2 -translate-y-1/2 rounded-sheet data-[state=open]:animate-scale-in',
+      sheet: 'fixed inset-x-0 bottom-0 z-modal rounded-t-sheet border-t pb-safe data-[state=open]:animate-slide-up',
+    },
+    width: { form: 'max-w-form', detail: 'max-w-detail', read: 'max-w-read' },
+  },
+  defaultVariants: { placement: 'center', width: 'form' },
+})
+export function Modal({
+  open,
+  onOpenChange,
+  trigger,
+  title,
+  children,
+  footer,
+  placement = 'center',
+  width = 'form',
+  busy = false,
+  busyLabel = '保存しています…',
+  closeLabel = '閉じる',
+}: {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  trigger?: ReactNode
+  title: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+  placement?: 'center' | 'sheet' | 'exercise' | 'review'
+  width?: 'form' | 'detail' | 'read'
   /** 書き込み中。閉鎖を抑止し、進行文を出す（§4-10・J55） */
   busy?: boolean
   /** 進行文。一次ボタンの進行形と同じ文言にする（「追加しています…」等） */
@@ -41,23 +67,50 @@ export function Modal({ open, onOpenChange, trigger, title, children, footer, pl
    */
   closeLabel?: string
 }) {
-  return <Dialog.Root open={open} onOpenChange={(next) => { if (busy && !next) return; onOpenChange?.(next) }}>
-    {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
-    <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-overlay bg-scrim-70 backdrop-blur-sm data-[state=open]:animate-fade-in" />
-      <Dialog.Content
-        className={cn(content({ placement, width }))}
-        onPointerDownOutside={(e) => { if (busy) e.preventDefault() }}
-        onInteractOutside={(e) => { if (busy) e.preventDefault() }}
-        onEscapeKeyDown={(e) => { if (busy) e.preventDefault() }}
-      >
-        <div className="flex shrink-0 items-start justify-between gap-4 p-5 pb-3"><Dialog.Title className="text-base font-bold text-white">{title}</Dialog.Title><Dialog.Close disabled={busy} className="shrink-0 text-navy-400 transition-colors duration-fast hover:text-white disabled:pointer-events-none disabled:opacity-50" aria-label={closeLabel}><X size={20} strokeWidth={2} /></Dialog.Close></div>
-        <div className="min-h-0 overflow-y-auto px-5 pb-5" aria-busy={busy || undefined}>
-          {children}
-          {/* 進行文は本文末尾に 1 行。ボタン文言の変化だけでは読み上げに乗らない（J55） */}
-          <p aria-live="polite" className={cn('text-2xs text-navy-400', busy ? 'mt-4' : 'sr-only')}>{busy ? busyLabel : ''}</p>
-        </div>
-        {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-layer-5 p-5">{footer}</div>}
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (busy && !next) return
+        onOpenChange?.(next)
+      }}
+    >
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-overlay bg-scrim-70 backdrop-blur-sm data-[state=open]:animate-fade-in" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className={cn(content({ placement, width }), (placement === 'exercise' || placement === 'review') && 'solid-dialog')}
+          onPointerDownOutside={(e) => {
+            if (busy) e.preventDefault()
+          }}
+          onInteractOutside={(e) => {
+            if (busy) e.preventDefault()
+          }}
+          onEscapeKeyDown={(e) => {
+            if (busy) e.preventDefault()
+          }}
+        >
+          <div className="flex shrink-0 items-start justify-between gap-4 p-5 pb-3">
+            <Dialog.Title className="text-base font-bold text-white">{title}</Dialog.Title>
+            <Dialog.Close
+              disabled={busy}
+              className="shrink-0 text-navy-400 transition-colors duration-fast hover:text-white disabled:pointer-events-none disabled:opacity-50"
+              aria-label={closeLabel}
+            >
+              {placement === 'center' || placement === 'sheet' ? <X size={20} strokeWidth={2} /> : <ArrowLeft size={20} />}
+            </Dialog.Close>
+          </div>
+          <div className="min-h-0 overflow-y-auto px-5 pb-5" aria-busy={busy || undefined}>
+            {children}
+            {/* 進行文は本文末尾に 1 行。ボタン文言の変化だけでは読み上げに乗らない（J55） */}
+            <p aria-live="polite" className={cn('text-2xs text-navy-400', busy ? 'mt-4' : 'sr-only')}>
+              {busy ? busyLabel : ''}
+            </p>
+          </div>
+          {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-layer-5 p-5">{footer}</div>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
 }

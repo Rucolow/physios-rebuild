@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Pause, Play } from 'lucide-react'
+import { Modal } from '@/components/ui/Modal'
+import { Check, Pause, Play, CircleCheck } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/Button'
 import { Num } from '@/components/ui/Num'
@@ -84,6 +85,7 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
   const [answers, setAnswers] = useState<Record<string, DraftAnswer>>(() =>
     Object.fromEntries(pending.map((it) => [it.id, initialAnswer(it, ctx)])),
   )
+  const [review, setReview] = useState(false)
   const [result, setResult] = useState<string | null>(null)
   const [busy, start] = useTransition()
 
@@ -123,7 +125,11 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
     if (first) document.getElementById(`draft-${first.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  const batch = pending.filter((it) => !unanswered(it, answerOf(it), ctx))
+  const records = batch.filter((it) => answerOf(it).action !== 'reject')
+  const onlyNotes = records.length > 0 && records.every((it) => it.kind === 'karte')
   function confirm() {
+    setReview(false)
     if (ready === 0) {
       jumpToOpen()
       return
@@ -134,7 +140,7 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
       return
     }
     start(async () => {
-      const r = await confirmAction(Object.fromEntries(pending.map((it) => [it.id, answerOf(it)])))
+      const r = await confirmAction(Object.fromEntries(batch.map((it) => [it.id, answerOf(it)])))
       if (r.ok) {
         setResult(
           (r.confirmed || !r.rejected ? `${r.confirmed} 件を記録しました。` : `${r.rejected} 件を記録しないことにしました。`) +
@@ -147,30 +153,87 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
   }
 
   return (
-    <main className="px-4 py-6 md:px-6 md:py-8">
-      <div className="mx-auto max-w-read space-y-6 pb-24">
+    <main className="digest px-5 py-4 md:px-6 md:py-8">
+      <div className="mx-auto max-w-read space-y-6 pb-40">
         <section>
-          <p className="text-2xs font-bold uppercase tracking-wider text-navy-400">
-            <Num>{dateLabel.full}</Num> {dateLabel.wd}
-          </p>
-          <h1 className="mt-1 text-3xl font-bold text-white">今日を振り返る</h1>
-          <p className="mt-2 text-sm text-navy-300">
-            {pending.length === 0 ? (
-              resolved.length ? '今日の記録は確定しました。' : 'まだ今日の記録はありません。'
-            ) : (
+          <div className="split">
+            <h1>
+              下書き <span className="text-gold-500">{pending.length} 件</span>
+            </h1>
+            <span className="text-sm text-navy-300">
+              {dateLabel.full.slice(5)}（{dateLabel.wd[0]}）
+            </span>
+          </div>
+          {!pending.length && (
+            <p className="mt-3 text-navy-300">
+              {resolved.length ? '今日の記録は確定しました。' : 'まだ今日の記録はありません。'}
+            </p>
+          )}
+        </section>
+        <Modal
+          open={review}
+          onOpenChange={setReview}
+          title="記録内容の確認"
+          placement="review"
+          closeLabel="編集に戻る"
+          busy={busy}
+          footer={
+            <Button variant="primary" className="race-action" disabled={busy || !ready} onClick={confirm}>
+              {onlyNotes && batch.length === records.length
+                ? `${records.length} 件をカルテに記録`
+                : `${batch.length} 件の処理を確定`}
+              <Check size={20} />
+            </Button>
+          }
+        >
+          <div className="summary-list">
+            <div className="split">
+              <h2>記録する {records.length} 件</h2>
+              <span>{dateLabel.full.slice(5)}</span>
+            </div>
+            {batch.map((it) => {
+              const a = answerOf(it)
+              const name = ctx.players.find((p) => p.id === (a.player_id ?? it.playerId))?.name ?? it.playerName ?? '日程'
+              const row = Object.values(ctx.rows)
+                .flat()
+                .find((r) => r.id === a.menu_row_id)
+              return (
+                <section key={it.id} className="paper">
+                  <div className="split">
+                    <span className="initial">{name[0]}</span>
+                    <b className="flex-1">{name}</b>
+                    {a.action === 'reject' ? <strong>記録しない</strong> : <CircleCheck className="text-emerald-400" />}
+                  </div>
+                  <p>{a.summary ?? it.seg.summary}</p>
+                  {a.action !== 'reject' && (
+                    <>
+                      {it.kind === 'schedule' && it.seg.kickoff_at && (
+                        <p>
+                          {formatKickoff(it.seg.kickoff_at, ctx.timeZone)}　{it.seg.schedule_note}
+                        </p>
+                      )}
+                      {a.protocol_id && (
+                        <p>
+                          {ctx.protocols.find((p) => p.id === a.protocol_id)?.title}　{a.injured_on}
+                        </p>
+                      )}
+                      {row && <p>{row.period_raw}</p>}
+                      {a.close_episode !== undefined && <p>{a.close_episode ? '復帰にする' : '復帰にしない'}</p>}
+                      {a.player_id && !it.playerId && <p className="text-emerald-400">名簿の「{name}」で確認済み</p>}
+                    </>
+                  )}
+                </section>
+              )
+            })}
+            {onlyNotes && (
               <>
-                下書き <Num>{pending.length}</Num> 件。読んで、
-                {open.length ? (
-                  <>
-                    あと <Num>{open.length}</Num> 箇所だけ確認してください。
-                  </>
-                ) : (
-                  'よければ記録してください。'
-                )}
+                <h3 className="slash">保存先</h3>
+                <p>各選手のカルテに記録します。名前と本文に誤りがあれば、戻って編集してください。</p>
               </>
             )}
-          </p>
-        </section>
+            {!!open.length && <p>未回答の {open.length} 件は保留します。</p>}
+          </div>
+        </Modal>
 
         {result && pending.length === 0 && (
           <p role="status" className="rounded-field border border-layer-10 bg-layer-5 px-4 py-3 text-sm text-navy-100">
@@ -190,7 +253,7 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
         )}
 
         {pending.length > 0 && (
-          <section className="glass overflow-hidden rounded-card border border-layer-10 divide-y divide-layer-5">
+          <section className="drafts">
             {pending.map((it) => (
               <Row key={it.id} it={it} a={answerOf(it)} ctx={ctx} onChange={(p) => set(it, p)} />
             ))}
@@ -204,7 +267,13 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
               {failed.map((m) => (
                 <div key={m.id} className="flex items-center gap-4 px-5 py-3">
                   <span className="min-w-11 shrink-0 font-mono text-sm text-navy-400 nums">{m.time}</span>
-                  <p className="min-w-0 flex-1 text-sm text-navy-200">{m.silent ? '声が入っていませんでした。7 日たつと消えます。' : m.typed ? '文のメモを記録にできませんでした。' : '文字起こしか解釈に失敗しました。'}</p>
+                  <p className="min-w-0 flex-1 text-sm text-navy-200">
+                    {m.silent
+                      ? '声が入っていませんでした。7 日たつと消えます。'
+                      : m.typed
+                        ? '文のメモを記録にできませんでした。'
+                        : '文字起こしか解釈に失敗しました。'}
+                  </p>
                   {m.audioUrl && !m.silent && <AudioButton url={m.audioUrl} start={0} />}
                   {!m.silent && <RetryButton memoId={m.id} />}
                 </div>
@@ -231,30 +300,30 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
           </section>
         )}
 
-        <p className="text-center text-2xs text-navy-500">カルテは「選手」から選手名を選び、「カルテ」で確認できます。</p>
+        <p className={pending.length ? 'sr-only' : 'text-center text-2xs text-navy-500'}>
+          カルテは「選手」から選手名を選び、「カルテ」で確認できます。
+        </p>
       </div>
 
       {pending.length > 0 && (
-        <div className="fixed inset-x-0 bottom-above-nav z-header md:left-rail border-t border-layer-5 glass px-4 py-3">
+        <div className="digest-action fixed inset-x-0 bottom-above-nav z-header md:left-rail border-t border-layer-5 glass px-4 py-3">
           <div className="mx-auto flex max-w-read items-center gap-4">
-            <button type="button" onClick={jumpToOpen} className="min-w-0 flex-1 text-left text-2xs text-navy-400" role="status">
-              {result ?? (
-                <>
-                  <Num>{pending.length}</Num> 件の記録・
-                  {open.length ? (
-                    <>
-                      あと <Num>{open.length}</Num> 件に答えてください
-                    </>
-                  ) : (
-                    <>
-                      要確認 <Num>{needs.length}</Num> 件は回答済み
-                    </>
-                  )}
-                </>
-              )}
+            <button
+              type="button"
+              onClick={jumpToOpen}
+              className="min-w-0 flex-1 text-left text-2xs text-navy-400"
+              aria-live="polite"
+            >
+              {result ?? <>{open.length ? `未回答の ${open.length} 件は保留します` : `要確認 ${needs.length} 件は回答済み`}</>}
             </button>
-            <Button variant="primary" size="md" disabled={busy} onClick={confirm}>
-              {busy ? '記録しています' : ready === 0 ? '次の要確認へ' : open.length ? `答えた ${ready} 件を記録する` : '今日を記録する'}
+            <Button variant="primary" size="md" disabled={busy} onClick={() => (ready ? setReview(true) : jumpToOpen())}>
+              {busy
+                ? '記録しています'
+                : ready === 0
+                  ? '次の要確認へ'
+                  : open.length
+                    ? `${ready} 件を確認する`
+                    : '記録内容を確認する'}
             </Button>
           </div>
         </div>
@@ -263,9 +332,19 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
   )
 }
 
-function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: DigestContext; onChange: (p: Partial<DraftAnswer>) => void }) {
+function Row({
+  it,
+  a,
+  ctx,
+  onChange,
+}: {
+  it: DigestItem
+  a: DraftAnswer
+  ctx: DigestContext
+  onChange: (p: Partial<DraftAnswer>) => void
+}) {
   const playerId = a.player_id ?? it.playerId
-  const playerName = playerId ? ctx.players.find((p) => p.id === playerId)?.name ?? null : null
+  const playerName = playerId ? (ctx.players.find((p) => p.id === playerId)?.name ?? null) : null
   const rejected = a.action === 'reject'
   const isOpen = unanswered(it, a, ctx)
   const returnable = asksReturn(it, a, ctx)
@@ -273,7 +352,7 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
   const [tools, setTools] = useState(false)
   const [editing, setEditing] = useState(false)
   const summary = a.summary ?? it.seg.summary
-  const showTools = it.reason !== null || returnable || tools || rejected
+  const showTools = it.reason !== null || returnable || tools || rejected || it.kind === 'karte'
 
   const title =
     it.kind === 'schedule'
@@ -282,10 +361,10 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
         ? `${playerName ?? '選手'} の新しい怪我`
         : it.kind === 'menu_row'
           ? `${playerName ?? '選手'} のメニューの時期`
-          : playerName ?? 'どの選手ですか'
+          : (playerName ?? 'どの選手ですか')
 
   return (
-    <div id={`draft-${it.id}`} className={cn('flex scroll-mt-6 items-start gap-4 px-5 py-4', rejected && 'bg-layer-3')}>
+    <div id={`draft-${it.id}`} className={cn('paper scroll-mt-20', rejected && 'bg-layer-3')}>
       <span className={cn('w-11 shrink-0 pt-0.5 font-mono text-sm nums', rejected ? 'text-navy-500' : 'text-navy-400')}>
         {it.carried && <span className="block text-2xs text-gold-400">{md(it.localDate)}</span>}
         {it.time}
@@ -299,8 +378,16 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
             <StateWord tone={isOpen ? 'watch' : 'none'}>{isOpen ? '要確認' : '回答済み'}</StateWord>
           ) : a.summary !== undefined ? (
             <StateWord tone="none">直した</StateWord>
-          ) : null}
+          ) : (
+            <span className="text-sm text-emerald-400">記録可能</span>
+          )}
         </div>
+        {!rejected && !it.playerId && it.kind !== 'schedule' && (
+          <div className="choose-player">
+            <PlayerChoice it={it} a={a} ctx={ctx} onChange={onChange} />
+            <p>保存する要点</p>
+          </div>
+        )}
         {editing ? (
           <div className="mt-2 space-y-2">
             <textarea
@@ -319,8 +406,8 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
         ) : (
           <button
             type="button"
-            onClick={() => setTools((v) => !v)}
-            aria-expanded={showTools}
+            onClick={() => (it.kind === 'karte' && !rejected ? setEditing(true) : setTools((v) => !v))}
+            aria-expanded={it.kind === 'karte' ? undefined : showTools}
             className={cn('mt-1 block w-full text-left text-sm', rejected ? 'text-navy-500' : 'text-navy-200')}
           >
             {summary}
@@ -328,22 +415,25 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
         )}
         {it.seg.alert && !rejected && (
           <p className="mt-2 flex items-start gap-2 text-sm text-navy-200">
-            <StateWord tone="act" className="pt-0.5">注意</StateWord>
+            <StateWord tone="act" className="pt-0.5">
+              注意
+            </StateWord>
             {it.seg.alert}
           </p>
         )}
 
         {!rejected && (
           <div className="mt-3 space-y-3 empty:hidden">
-            {!it.playerId && it.kind !== 'schedule' && (
-              <PlayerChoice it={it} a={a} ctx={ctx} onChange={onChange} />
-            )}
             {returnable && playerId && (
               <div className="space-y-2">
                 <p className="text-2xs font-medium text-navy-300">復帰にしますか（{ctx.episodes[playerId].label}）</p>
                 <div className="flex flex-wrap gap-2">
-                  <Choice selected={a.close_episode === true} onClick={() => onChange({ close_episode: true })}>復帰にする</Choice>
-                  <Choice selected={a.close_episode === false} onClick={() => onChange({ close_episode: false })}>まだ続ける</Choice>
+                  <Choice selected={a.close_episode === true} onClick={() => onChange({ close_episode: true })}>
+                    復帰にする
+                  </Choice>
+                  <Choice selected={a.close_episode === false} onClick={() => onChange({ close_episode: false })}>
+                    まだ続ける
+                  </Choice>
                 </div>
               </div>
             )}
@@ -356,8 +446,12 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
                   {it.seg.schedule_note ? `・${it.seg.schedule_note}` : ''}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Choice selected={!!a.accept_schedule} onClick={() => onChange({ accept_schedule: true })}>この日時にする</Choice>
-                  <Choice selected={false} onClick={() => onChange({ action: 'reject' })}>変えない</Choice>
+                  <Choice selected={!!a.accept_schedule} onClick={() => onChange({ accept_schedule: true })}>
+                    この日時にする
+                  </Choice>
+                  <Choice selected={false} onClick={() => onChange({ action: 'reject' })}>
+                    変えない
+                  </Choice>
                 </div>
               </div>
             )}
@@ -368,12 +462,18 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
           <div className="mt-2 flex flex-wrap items-center gap-1">
             {it.audioUrl && <AudioButton url={it.audioUrl} start={it.seg.start_sec ?? 0} />}
             {!rejected && it.kind === 'karte' && (
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>文を直す</Button>
+              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+                編集
+              </Button>
             )}
             {rejected ? (
-              <Button variant="ghost" size="sm" onClick={() => onChange({ action: 'confirm' })}>記録に戻す</Button>
+              <Button variant="ghost" size="sm" onClick={() => onChange({ action: 'confirm' })}>
+                記録に戻す
+              </Button>
             ) : it.kind === 'schedule' ? null : (
-              <Button variant="ghost" size="sm" onClick={() => onChange({ action: 'reject' })}>記録しない</Button>
+              <Button variant="ghost" size="sm" onClick={() => onChange({ action: 'reject' })}>
+                記録しない
+              </Button>
             )}
           </div>
         )}
@@ -384,7 +484,14 @@ function Row({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: Di
 
 function formatKickoff(iso: string, timeZone: string) {
   const d = new Date(iso)
-  return new Intl.DateTimeFormat('ja-JP', { timeZone, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(d)
+  return new Intl.DateTimeFormat('ja-JP', {
+    timeZone,
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d)
 }
 
 function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -395,7 +502,9 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
       onClick={onClick}
       className={cn(
         'inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 py-1 text-left text-2xs font-bold transition-colors duration-fast',
-        selected ? 'border-layer-10 bg-layer-20 text-white' : 'border-layer-10 bg-layer-5 text-navy-300 hover:bg-layer-10 hover:text-white',
+        selected
+          ? 'border-layer-10 bg-layer-20 text-white'
+          : 'border-layer-10 bg-layer-5 text-navy-300 hover:bg-layer-10 hover:text-white',
       )}
     >
       {selected && <Check size={14} aria-hidden="true" />}
@@ -404,12 +513,22 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
   )
 }
 
-function PlayerChoice({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: DigestContext; onChange: (p: Partial<DraftAnswer>) => void }) {
+function PlayerChoice({
+  it,
+  a,
+  ctx,
+  onChange,
+}: {
+  it: DigestItem
+  a: DraftAnswer
+  ctx: DigestContext
+  onChange: (p: Partial<DraftAnswer>) => void
+}) {
   const candidates = it.seg.candidates.length ? it.seg.candidates : []
   const others = ctx.players.filter((p) => !candidates.includes(p.id))
   return (
     <div className="space-y-2">
-      <p className="text-2xs font-medium text-navy-300">どの選手の話ですか</p>
+      <p className="text-2xs font-medium text-navy-300">{it.seg.player_basis || '名簿から選択'}</p>
       <div className="flex flex-wrap gap-2">
         {candidates.map((id) => (
           <Choice key={id} selected={a.player_id === id} onClick={() => onChange({ player_id: id })}>
@@ -423,9 +542,11 @@ function PlayerChoice({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer
             onChange={(e) => onChange({ player_id: e.target.value || undefined })}
             className="h-8 rounded-pill border border-layer-10 bg-layer-5 px-3 text-2xs font-bold text-navy-300"
           >
-            <option value="">ほかの選手</option>
+            <option value="">ほかの選手を探す</option>
             {others.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
             ))}
           </select>
         )}
@@ -434,7 +555,19 @@ function PlayerChoice({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer
   )
 }
 
-function RowList({ protocolId, a, ctx, currentRowId, onChange }: { protocolId: string; a: DraftAnswer; ctx: DigestContext; currentRowId: string | null; onChange: (p: Partial<DraftAnswer>) => void }) {
+function RowList({
+  protocolId,
+  a,
+  ctx,
+  currentRowId,
+  onChange,
+}: {
+  protocolId: string
+  a: DraftAnswer
+  ctx: DigestContext
+  currentRowId: string | null
+  onChange: (p: Partial<DraftAnswer>) => void
+}) {
   const rows = ctx.rows[protocolId] ?? []
   return (
     <div className="flex flex-wrap gap-2">
@@ -449,12 +582,23 @@ function RowList({ protocolId, a, ctx, currentRowId, onChange }: { protocolId: s
 }
 
 function rowName(ctx: DigestContext, protocolId: string, rowId: string | null) {
-  return rowId ? ctx.rows[protocolId]?.find((r) => r.id === rowId)?.period_raw ?? null : null
+  return rowId ? (ctx.rows[protocolId]?.find((r) => r.id === rowId)?.period_raw ?? null) : null
 }
 
-function RowChoice({ playerId, a, ctx, onChange }: { playerId: string; a: DraftAnswer; ctx: DigestContext; onChange: (p: Partial<DraftAnswer>) => void }) {
+function RowChoice({
+  playerId,
+  a,
+  ctx,
+  onChange,
+}: {
+  playerId: string
+  a: DraftAnswer
+  ctx: DigestContext
+  onChange: (p: Partial<DraftAnswer>) => void
+}) {
   const ep = ctx.episodes[playerId]
-  if (!ep?.protocolId) return <p className="text-sm text-navy-400">この選手には進行中の怪我がありません。記録しないを選んでください。</p>
+  if (!ep?.protocolId)
+    return <p className="text-sm text-navy-400">この選手には進行中の怪我がありません。記録しないを選んでください。</p>
   return (
     <div className="space-y-2">
       <p className="text-2xs font-medium text-navy-300">
@@ -462,14 +606,25 @@ function RowChoice({ playerId, a, ctx, onChange }: { playerId: string; a: DraftA
       </p>
       <p className="text-sm text-navy-200">
         いま <span className="text-white">{rowName(ctx, ep.protocolId, ep.currentRowId) ?? '未指定'}</span>
-        {' → '}明日から <span className="font-bold text-white">{rowName(ctx, ep.protocolId, a.menu_row_id ?? null) ?? '（選んでください）'}</span>
+        {' → '}明日から{' '}
+        <span className="font-bold text-white">{rowName(ctx, ep.protocolId, a.menu_row_id ?? null) ?? '（選んでください）'}</span>
       </p>
       <RowList protocolId={ep.protocolId} a={a} ctx={ctx} currentRowId={ep.currentRowId} onChange={onChange} />
     </div>
   )
 }
 
-function InjuryChoice({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer; ctx: DigestContext; onChange: (p: Partial<DraftAnswer>) => void }) {
+function InjuryChoice({
+  it,
+  a,
+  ctx,
+  onChange,
+}: {
+  it: DigestItem
+  a: DraftAnswer
+  ctx: DigestContext
+  onChange: (p: Partial<DraftAnswer>) => void
+}) {
   const cands = it.seg.protocol_candidates
   const list = cands.length ? ctx.protocols.filter((p) => cands.includes(p.id)) : []
   const others = ctx.protocols.filter((p) => !cands.includes(p.id))
@@ -479,7 +634,11 @@ function InjuryChoice({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer
         <p className="text-2xs font-medium text-navy-300">プロトコル</p>
         <div className="flex flex-wrap gap-2">
           {list.map((p) => (
-            <Choice key={p.id} selected={a.protocol_id === p.id} onClick={() => onChange({ protocol_id: p.id, menu_row_id: undefined })}>
+            <Choice
+              key={p.id}
+              selected={a.protocol_id === p.id}
+              onClick={() => onChange({ protocol_id: p.id, menu_row_id: undefined })}
+            >
               {p.title}
             </Choice>
           ))}
@@ -491,7 +650,9 @@ function InjuryChoice({ it, a, ctx, onChange }: { it: DigestItem; a: DraftAnswer
           >
             <option value="">ほかのプロトコル</option>
             {others.map((p) => (
-              <option key={p.id} value={p.id}>{p.title}</option>
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
             ))}
           </select>
         </div>

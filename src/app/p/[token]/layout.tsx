@@ -6,6 +6,6 @@ export default async function PlayerLayout({ children, params }: { children: Rea
   const player = await playerByToken(token)
   if (!player) notFound()
   return <div lang="ja" className="min-h-screen shell-bg text-navy-100">
-    <main className="mx-auto max-w-form px-4 pb-16 pt-safe">{children}</main>
+    <main className="mx-auto max-w-form px-5 pb-16 pt-safe">{children}</main>
   </div>
 }

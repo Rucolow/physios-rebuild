@@ -1,7 +1,8 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { PencilLine } from 'lucide-react'
+import { Brand } from '@/components/ui/Brand'
+import { PencilLine, ArrowLeft, CalendarDays } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { trainerScreenTitle } from './nav'
 import { useRecorder } from './RecorderProvider'
@@ -11,9 +12,21 @@ export function TrainerHeader({ trainerName, initials }: { trainerName: string; 
   const pathname = usePathname()
   const { openText } = useRecorder()
   const settings = pathname.startsWith('/settings')
+  if (pathname === '/digest')
+    return (
+      <header className="split review-head">
+        <Link href="/dashboard" aria-label="ホームへ">
+          <ArrowLeft size={21} />
+        </Link>
+        ダイジェスト
+        <button onClick={openText}>文字入力</button>
+      </header>
+    )
+  if (/^\/players\/[^/]+$/.test(pathname)) return null
   return (
-    <header className="sticky top-0 z-header flex h-header items-center gap-2 border-b border-layer-5 glass px-4 shadow-e1 md:px-6">
-      <p className="text-sm font-bold text-white">{trainerScreenTitle(pathname)}</p>
+    <header className="trainer-head sticky top-0 z-header flex h-header items-center gap-2 border-b border-layer-5 px-4 shadow-e1 md:px-6">
+      <Brand />
+      <p className="sr-only">{trainerScreenTitle(pathname)}</p>
       <button
         type="button"
         aria-label="文字でメモする"
@@ -22,6 +35,9 @@ export function TrainerHeader({ trainerName, initials }: { trainerName: string; 
       >
         <PencilLine size={18} aria-hidden="true" />
       </button>
+      <Link href="/team?view=calendar" className="flex min-h-11 items-center" aria-label="カレンダー">
+        <CalendarDays size={20} />
+      </Link>
       <Link href="/settings" aria-current={settings ? 'page' : undefined} className="flex min-h-11 items-center">
         <span className="sr-only">{trainerName}</span>
         <span
