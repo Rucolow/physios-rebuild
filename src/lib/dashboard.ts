@@ -1,7 +1,7 @@
 import 'server-only'
 import { playerStates } from '@/lib/team'
 import { adminDb } from '@/lib/supabase/server'
-import { addDays, daysBetween, jaDate, localDate, weekSince } from '@/lib/date'
+import { addDays, daysBetween, eventTime, jaDate, localDate, weekSince } from '@/lib/date'
 import { personName } from '@/lib/format/name'
 import { activeEpisodes } from '@/lib/roster'
 import { prescribe } from '@/lib/prescribe'
@@ -42,9 +42,6 @@ export interface DashboardData {
 
 const KIND_LABEL = { match: '試合', training: 'チーム練習', off: 'オフ' } as const
 
-function hhmm(iso: string, tz: string) {
-  return new Intl.DateTimeFormat('ja-JP', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
-}
 
 /** ダッシュボードの材料。数字と状態は全てデータからその場で出す */
 export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
@@ -96,7 +93,11 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
 
   // 次の試合（全チーム）
   const nowIso = new Date().toISOString()
-  const match = (events ?? []).find((e) => e.kind === 'match' && e.starts_at >= nowIso)
+  const match = (events ?? []).find((e) => {
+    if (e.kind !== 'match') return false
+    // 時刻未定の試合は当日中も表示する。
+    return e.starts_at >= nowIso || (localDate(tz, new Date(e.starts_at)) === today && !eventTime(e.starts_at, tz))
+  })
   const nextMatch = match
     ? {
         days: daysBetween(today, localDate(tz, new Date(match.starts_at))),
@@ -118,12 +119,12 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
   const nextIdx = todays.findIndex((e) => e.starts_at >= nowIso)
   const slots: DashboardSlot[] = todays.map((e, i) => ({
     id: e.id,
-    time: e.kind === 'off' ? '—' : hhmm(e.starts_at, tz),
+    time: e.kind === 'off' ? '—' : eventTime(e.starts_at, tz) ?? '時刻未定',
     title: e.kind === 'match' ? `vs ${e.opponent ?? '相手未定'}` : KIND_LABEL[e.kind as keyof typeof KIND_LABEL],
     detail: [teamName.get(e.team_id), e.home_away === 'home' ? 'Home' : e.home_away === 'away' ? 'Away' : null, e.note]
       .filter(Boolean)
       .join(' ・ ') || null,
-    state: e.starts_at < nowIso && e.kind !== 'off' ? 'past' : i === nextIdx ? 'next' : 'later',
+    state: e.starts_at < nowIso && e.kind !== 'off' && eventTime(e.starts_at, tz) ? 'past' : i === nextIdx ? 'next' : 'later',
   }))
 
   // 近況報告: 昨日のメニューが全部は済んでいない、痛みが上がった

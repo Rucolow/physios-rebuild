@@ -231,7 +231,7 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
           </section>
         )}
 
-        <p className="text-center text-2xs text-navy-500">記録したカルテは選手の画面で読めます。</p>
+        <p className="text-center text-2xs text-navy-500">カルテは「選手」から選手名を選び、「カルテ」で確認できます。</p>
       </div>
 
       {pending.length > 0 && (

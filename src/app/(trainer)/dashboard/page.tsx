@@ -65,6 +65,12 @@ export default async function DashboardPage() {
         action={<Link href="/digest" className={cn(button({ variant: 'primary', size: 'sm' }))}>ダイジェストを開く</Link>}
       />}
 
+      {b.carried.total === 0 && b.todayReview === 0 && (
+        <Link href="/digest" className={cn(button({ variant: 'primary', size: 'sm' }))}>
+          ダイジェストを開く
+        </Link>
+      )}
+
       <div className="space-y-6 lg:flex lg:items-start lg:space-y-0">
         <section className="space-y-3 lg:min-h-pane lg:min-w-0 lg:flex-1 lg:border-r lg:border-layer-10 lg:pr-6">
           <div className="flex items-center gap-2">
@@ -109,7 +115,7 @@ export default async function DashboardPage() {
             <List>
               <ListRow variant="completed">
                 <span className="min-w-0 flex-1 text-sm text-navy-300">
-                  <Num>{b.menuDelivered}</Num> 名に配信済み ・ 実施はダイジェストで確認
+                  <Num>{b.menuDelivered}</Num> 名に配信済み ・ 実施状況は各選手の「トレーニング」で確認
                 </span>
                 <StateWord tone="none">済</StateWord>
               </ListRow>

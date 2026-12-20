@@ -1,6 +1,6 @@
 import 'server-only'
 import { adminDb } from '@/lib/supabase/server'
-import { addDays, daysBetween, localDate } from '@/lib/date'
+import { addDays, daysBetween, eventTime, localDate } from '@/lib/date'
 import { personName } from '@/lib/format/name'
 import type { Trainer } from '@/lib/auth'
 import { joinableText, loadRejoin } from '@/lib/rejoin'
@@ -60,9 +60,7 @@ function md(iso: string) {
 function wd(iso: string) {
   return WD[new Date(`${iso}T00:00:00Z`).getUTCDay()]
 }
-function hhmm(at: string, tz: string) {
-  return new Intl.DateTimeFormat('ja-JP', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
-}
+
 /** その週の月曜 */
 function monday(iso: string) {
   const dow = new Date(`${iso}T00:00:00Z`).getUTCDay()
@@ -176,7 +174,7 @@ export async function loadTeam(trainer: Trainer, teamId: string | null): Promise
       kind: e.kind as ScheduleEvent['kind'],
       date: md(dateIso),
       weekday: wd(dateIso),
-      time: e.kind === 'off' ? '—' : hhmm(e.starts_at, tz),
+      time: e.kind === 'off' ? '—' : eventTime(e.starts_at, tz) ?? '時刻未定',
       title: e.kind === 'match' ? `vs ${e.opponent ?? '相手未定'}` : KIND_TITLE[e.kind as 'training' | 'off'],
       detail: detail || undefined,
       state,
@@ -198,7 +196,7 @@ export async function loadTeam(trainer: Trainer, teamId: string | null): Promise
         return {
           daysUntil: daysBetween(today, d),
           opponent: `vs ${nm.opponent ?? '相手未定'}`,
-          when: `${md(d)} (${wd(d)}) ${hhmm(nm.starts_at, tz)}`,
+          when: `${md(d)} (${wd(d)}) ${eventTime(nm.starts_at, tz) ?? '時刻未定'}`,
           venue: [nm.home_away === 'home' ? 'Home' : nm.home_away === 'away' ? 'Away' : null, showTeam ? teamName.get(nm.team_id) : null].filter(Boolean).join(' ・ '),
         }
       })()
@@ -292,7 +290,7 @@ export async function loadTeamMonth(trainer: Trainer, teamId: string | null, yea
   const details: MonthlyCalendar['details'] = {}
   for (const [d, evs] of byDay) {
     details[d] = evs.map((e) => ({
-      time: e.kind === 'off' ? '—' : hhmm(e.starts_at, tz),
+      time: e.kind === 'off' ? '—' : eventTime(e.starts_at, tz) ?? '時刻未定',
       title: e.kind === 'match' ? `vs ${e.opponent ?? '相手未定'}` : KIND_TITLE[e.kind as 'training' | 'off'],
       detail: [teams.length > 1 && !teamId ? teamName.get(e.team_id) : null, e.note].filter(Boolean).join(' ・ ') || undefined,
     }))

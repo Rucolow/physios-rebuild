@@ -118,7 +118,7 @@ export function AddTeamEventButton({ teams, currentTeamId, initialDate, variant 
           </Select>
         </Field>
       </div>
-      {kind !== '' && kind !== 'off' && <Field id="ev-time" label="開始時刻" hint="任意">
+      {kind !== '' && kind !== 'off' && <Field id="ev-time" label="開始時刻" hint="空欄・0:00 は時刻未定">
         <Input id="ev-time" type="time" numeric value={startTime} disabled={pending} onChange={(e) => setStartTime(e.target.value)} />
       </Field>}
       {kind === 'match' && <>

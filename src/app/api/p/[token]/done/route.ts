@@ -8,7 +8,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const player = await playerByToken(token)
   if (!player) return NextResponse.json({ error: 'not found' }, { status: 404 })
   const { itemId, done } = (await req.json()) as { itemId?: string; done?: boolean }
-  if (!itemId) return NextResponse.json({ error: 'bad request' }, { status: 400 })
+  if (!itemId || typeof done !== 'boolean') return NextResponse.json({ error: 'bad request' }, { status: 400 })
   const db = adminDb()
   const { data: item } = await db
     .from('prescription_item')
@@ -17,6 +17,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     .eq('prescription.player_id', player.id)
     .maybeSingle()
   if (!item) return NextResponse.json({ error: 'not found' }, { status: 404 })
-  await db.from('prescription_item').update({ done_at: done ? new Date().toISOString() : null }).eq('id', itemId)
+  const { error } = await db.from('prescription_item')
+    .update({ done_at: done ? new Date().toISOString() : null })
+    .eq('id', itemId)
+    .select('id')
+    .single()
+  if (error) return NextResponse.json({ error: 'failed' }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
