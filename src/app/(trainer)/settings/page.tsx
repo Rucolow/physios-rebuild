@@ -4,7 +4,8 @@ import { authClient } from '@/lib/supabase/server'
 import { SettingsForm } from './SettingsForm'
 import { signOut } from './actions'
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ signOut?: string }> }) {
+  const signOutFailed = (await searchParams).signOut === 'failed'
   const trainer = await requireTrainer()
   const { data } = await (await authClient()).auth.getUser()
   const terms = await trainerTerms(trainer.id)
@@ -21,7 +22,19 @@ export default async function SettingsPage() {
           <p className="text-2xs text-navy-400">メール</p>
           <p className="mt-1 text-sm text-white">{data.user?.email ?? '—'}</p>
         </div>
-        <form action={signOut}><button type="submit" className="h-10 rounded-field border border-layer-10 bg-layer-10 px-4 text-sm font-bold text-white hover:bg-layer-20">サインアウト</button></form>
+        <form action={signOut} className="space-y-4">
+          {signOutFailed && <p role="alert">サインアウトできませんでした。もう一度お試しください。</p>}
+          <button type="submit" name="scope" value="local" className="h-10 rounded-field border border-layer-10 bg-layer-10 px-4 text-sm font-bold text-white hover:bg-layer-20">
+            このブラウザからサインアウト
+          </button>
+          <details className="text-sm text-navy-100">
+            <summary className="cursor-pointer py-2">すべての端末からサインアウト</summary>
+            <p>ほかの端末で録音や保存が終わっていることを確認してください。</p>
+            <button type="submit" name="scope" value="global" className="mt-2 h-10 rounded-field border border-layer-10 px-4 font-bold text-white hover:bg-layer-20">
+              すべての端末で実行する
+            </button>
+          </details>
+        </form>
       </section>
     </div>
   </main>
