@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, CirclePlay, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Num } from '@/components/ui/Num'
 import { Modal } from '@/components/ui/Modal'
@@ -20,11 +20,20 @@ function rowDose(it: PlayerDayItem) {
  * 行を押すと、画面の中央に種目の詳細（動画・用量・開始姿勢・動作・ポイント）が開く。
  * onToggle を渡したときだけ実施を付け外しできる。checkable なら行の左の丸で直接付ける（選手の画面）。
  */
-export function DayMenu({ items, onToggle, checkable = false }: { items: PlayerDayItem[]; onToggle?: (it: PlayerDayItem) => Promise<void> | void; checkable?: boolean }) {
+export function DayMenu({
+  items,
+  onToggle,
+  checkable = false,
+}: {
+  items: PlayerDayItem[]
+  onToggle?: (it: PlayerDayItem) => Promise<void | boolean> | void
+  checkable?: boolean
+}) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const open = items.find((i) => i.id === openId) ?? null
 
+  const next = items.find((i) => !i.done)
   const groups: { column: string; items: PlayerDayItem[] }[] = []
   for (const it of items) {
     const g = groups.at(-1)
@@ -32,73 +41,149 @@ export function DayMenu({ items, onToggle, checkable = false }: { items: PlayerD
     else groups.push({ column: it.column, items: [it] })
   }
 
-  return <>
-    <div className="space-y-4">
-      {groups.map((g, gi) => <div key={`${g.column}-${gi}`} className="space-y-2">
-        <p className="text-2xs font-bold uppercase tracking-wider text-navy-400">{g.column}</p>
-        <div className="glass overflow-hidden rounded-card border border-layer-10 divide-y divide-layer-5">
-          {g.items.map((it) => <div key={it.id} className="flex items-center">
-            {checkable && onToggle && <button
-              type="button"
-              role="checkbox"
-              aria-checked={it.done}
-              disabled={it.saving}
-              aria-busy={it.saving}
-              aria-label={`${it.name}を${it.done ? '未実施に戻す' : '実施した'}`}
-              onClick={() => onToggle(it)}
-              className="flex h-14 w-14 shrink-0 items-center justify-center"
-            >
-              <span className={cn('flex h-7 w-7 items-center justify-center rounded-pill border-2 transition-colors duration-fast', it.done ? 'border-emerald-400 bg-emerald-400 text-navy-900' : 'border-navy-500')}>
-                {it.done && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-              </span>
-            </button>}
-            <button
-              type="button"
-              onClick={() => setOpenId(it.id)}
-              className={cn('flex min-w-0 flex-1 items-center gap-3 text-left transition-colors duration-fast', checkable ? 'pr-4' : 'px-4', it.done ? 'py-2.5 hover:bg-layer-5' : 'py-3 hover:bg-layer-10')}
-            >
-              <span className="min-w-0 flex-1">
-                <span className={cn('block text-sm', it.done ? 'text-navy-400' : 'font-bold text-white')}>{it.name}</span>
-                <span className={cn('block text-2xs', it.done ? 'text-navy-500' : 'text-navy-400')}>
-                  {it.saveFailed && <span role="alert" className="block text-red-400">保存できませんでした。もう一度お試しください。</span>}
-                  {rowDose(it).map((d, i) => <span key={i}>{i > 0 && ' ・ '}<Num mono>{d}</Num></span>)}
+  return (
+    <>
+      <div className={checkable ? 'workout' : 'space-y-4'}>
+        {groups.map((g, gi) => (
+          <div key={`${g.column}-${gi}`} className="space-y-2">
+            <div className="split">
+              <h2 className="slash">{g.column}</h2>
+              {checkable && (
+                <span className="text-sm text-navy-300">
+                  {g.items.filter((i) => i.done).length} / {g.items.length} 完了
                 </span>
-              </span>
-              {it.done && !checkable
-                ? <span className="shrink-0 text-2xs font-bold text-navy-400">済</span>
-                : <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-navy-500" />}
-            </button>
-          </div>)}
-        </div>
-      </div>)}
-    </div>
+              )}
+            </div>
+            <div
+              className={
+                checkable ? 'moves' : 'glass overflow-hidden rounded-card border border-layer-10 divide-y divide-layer-5'
+              }
+            >
+              {g.items.map((it) => (
+                <div key={it.id} data-next={checkable && next === it} className="flex items-center">
+                  {checkable && onToggle && (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={it.done}
+                      disabled={it.saving}
+                      aria-busy={it.saving}
+                      aria-label={`${it.name}を${it.done ? '未実施に戻す' : '実施した'}`}
+                      onClick={() => onToggle(it)}
+                      className="flex h-14 w-14 shrink-0 items-center justify-center"
+                    >
+                      <span
+                        className={cn(
+                          'flex h-7 w-7 items-center justify-center rounded-pill border-2 transition-colors duration-fast',
+                          it.done ? 'border-emerald-400 bg-emerald-400 text-navy-900' : 'border-navy-500',
+                        )}
+                      >
+                        {it.done && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(it.id)}
+                    className={cn(
+                      'flex min-w-0 flex-1 items-center gap-3 text-left transition-colors duration-fast',
+                      checkable ? 'pr-4' : 'px-4',
+                      it.done ? 'py-2.5 hover:bg-layer-5' : 'py-3 hover:bg-layer-10',
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className={cn('move-label block text-sm', it.done ? 'text-navy-400' : 'font-bold text-white')}>
+                        {it.name}
+                      </span>
+                      <span className={cn('block text-2xs', it.done ? 'text-navy-500' : 'text-navy-400')}>
+                        {it.saveFailed && (
+                          <span role="alert" className="block text-red-400">
+                            保存できませんでした。もう一度お試しください。
+                          </span>
+                        )}
+                        {rowDose(it).map((d, i) => (
+                          <span key={i}>
+                            {i > 0 && ' ・ '}
+                            <Num mono>{d}</Num>
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                    {it.done && !checkable ? (
+                      <span className="shrink-0 text-2xs font-bold text-navy-400">済</span>
+                    ) : checkable && next === it ? (
+                      <CirclePlay size={22} className="text-gold-500" />
+                    ) : (
+                      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-navy-500" />
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
 
-    <Modal
-      open={open !== null}
-      onOpenChange={(v) => { if (!v) setOpenId(null) }}
-      placement="center"
-      width="read"
-      busy={pending}
-      busyLabel={open?.done ? '戻しています…' : '記録しています…'}
-      title={open?.name ?? ''}
-      footer={open && onToggle && !checkable ? <Button
-        variant="secondary"
-        disabled={pending}
-        onClick={async () => {
-          setPending(true)
-          try { await onToggle(open) } finally { setPending(false) }
+      <Modal
+        open={open !== null}
+        onOpenChange={(v) => {
+          if (!v) setOpenId(null)
         }}
-      >{open.done ? '未実施に戻す' : '実施した'}</Button> : undefined}
-    >
-      {open && <ExerciseDetail it={open} />}
-    </Modal>
-  </>
+        placement={checkable ? 'exercise' : 'center'}
+        width="read"
+        busy={pending}
+        busyLabel={open?.done ? '戻しています…' : '記録しています…'}
+        title={
+          checkable && open ? (
+            <>
+              <span className="sr-only">{open.name}　</span>
+              {String(items.indexOf(open) + 1).padStart(2, '0')} / {items.length}
+            </>
+          ) : (
+            (open?.name ?? '')
+          )
+        }
+        footer={
+          open && onToggle ? (
+            <Button
+              variant={checkable ? 'primary' : 'secondary'}
+              className={checkable ? 'race-action' : undefined}
+              disabled={pending || open.saving}
+              onClick={async () => {
+                setPending(true)
+                try {
+                  const ok = await onToggle(open)
+                  if (checkable && ok) setOpenId(null)
+                } finally {
+                  setPending(false)
+                }
+              }}
+            >
+              {open.done ? '未実施に戻す' : checkable ? 'この種目を完了' : '実施した'}
+              {checkable && <Check size={20} />}
+            </Button>
+          ) : undefined
+        }
+      >
+        {open && <ExerciseDetail it={open} index={checkable ? items.indexOf(open) + 1 : undefined} />}
+      </Modal>
+    </>
+  )
 }
 
 /** 原文の 1 行ごとの先頭の「・」と Markdown の記号（強調・記号だけの行・取り込み時に紛れた次の種目の見出し「## …」）・行末の空白を落として行に分ける（文言は変えない） */
 function lines(s: string | null): string[] {
   if (!s) return []
-  return s.split('\n').map((t) => t.replace(/\*\*/g, '').trim().replace(/^・\s*/, '').trim()).filter((t) => t && !t.startsWith('#') && !/^[*\-_\s]+$/.test(t))
+  return s
+    .split('\n')
+    .map((t) =>
+      t
+        .replace(/\*\*/g, '')
+        .trim()
+        .replace(/^・\s*/, '')
+        .trim(),
+    )
+    .filter((t) => t && !t.startsWith('#') && !/^[*\-_\s]+$/.test(t))
 }
 
 /**
@@ -107,25 +192,41 @@ function lines(s: string | null): string[] {
  */
 function numberSteps(steps: string[]): { n: number | null; text: string }[] {
   let n = 0
-  return steps.map((text) => /^\d+[.．)）]\s*/.test(text) ? { n: null, text } : { n: ++n, text })
+  return steps.map((text) => (/^\d+[.．)）]\s*/.test(text) ? { n: null, text } : { n: ++n, text }))
 }
 
 /** 数字だけを大きく見せる。文言はそのまま */
 function Figure({ text }: { text: string }) {
   const parts = text.split(/(\d+(?:[.〜~\-－]\d+)?)/)
-  return <>{parts.map((p, i) => i % 2 === 1
-    ? <Num key={i} className="text-xl font-bold text-white">{p}</Num>
-    : p && <span key={i} className="text-sm text-navy-200">{p}</span>)}</>
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <Num key={i} className="text-xl font-bold text-white">
+            {p}
+          </Num>
+        ) : (
+          p && (
+            <span key={i} className="text-sm text-navy-200">
+              {p}
+            </span>
+          )
+        ),
+      )}
+    </>
+  )
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
-  return <section className="space-y-2">
-    <h3 className="text-2xs font-bold uppercase tracking-wider text-navy-400">{label}</h3>
-    {children}
-  </section>
+  return (
+    <section className="space-y-2">
+      <h3 className="text-2xs font-bold uppercase tracking-wider text-navy-400">{label}</h3>
+      {children}
+    </section>
+  )
 }
 
-function ExerciseDetail({ it }: { it: PlayerDayItem }) {
+function ExerciseDetail({ it, index }: { index?: number; it: PlayerDayItem }) {
   const sets = lines(it.sets)[0]
   const reps = lines(it.reps)
   const [rest, ...restNotes] = lines(it.rest)
@@ -133,48 +234,153 @@ function ExerciseDetail({ it }: { it: PlayerDayItem }) {
   const steps = lines(it.movement)
   const focus = it.focus.flatMap((f) => lines(f))
   const start = lines(it.startPosition)
-  return <div className="space-y-5">
-    <VideoFrame url={it.videoUrl} title={it.name} />
+  return (
+    <div className={index ? 'move-body' : 'space-y-5'}>
+      <VideoFrame url={it.videoUrl} title={it.name} />
 
-    {(sets || reps.length > 0 || rest) && <div className="space-y-1.5">
-      {(sets || reps.length > 0) && <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        {sets && <span><Figure text={sets} /></span>}
-        {sets && reps.length > 0 && <span aria-hidden="true" className="text-sm text-navy-500">×</span>}
-        {reps.length > 0 && <span><Figure text={reps[0]} /></span>}
-      </p>}
-      {reps.slice(1).map((r) => <p key={r} className="text-sm text-navy-200">{r}</p>)}
-      {rest && <p className="text-sm text-navy-300">休憩 <Num className="text-navy-100">{rest}</Num></p>}
-      {restNotes.map((n) => <p key={n} className="text-2xs text-navy-400">{n}</p>)}
-    </div>}
+      {index && (
+        <div className="exercise-name">
+          <p className="stamp">
+            {String(index).padStart(2, '0')}　/　{it.column}
+          </p>
+          <h2>{it.name}</h2>
+          {it.saveFailed && (
+            <p role="alert" className="text-red-400">
+              保存できませんでした。もう一度お試しください。
+            </p>
+          )}
+          <div className="dose">
+            {[
+              ['セット', sets],
+              ['回数・時間', reps[0]],
+              ['休憩', rest],
+            ].map(
+              ([label, v]) =>
+                v && (
+                  <div key={label}>
+                    {label}
+                    <p>
+                      <Figure text={v} />
+                    </p>
+                  </div>
+                ),
+            )}
+          </div>
+          {[...reps.slice(1), ...restNotes].map((v, i) => (
+            <p key={i}>{v}</p>
+          ))}
+        </div>
+      )}
+      {!index && (sets || reps.length > 0 || rest) && (
+        <div className="space-y-1.5">
+          {(sets || reps.length > 0) && (
+            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              {sets && (
+                <span>
+                  <Figure text={sets} />
+                </span>
+              )}
+              {sets && reps.length > 0 && (
+                <span aria-hidden="true" className="text-sm text-navy-500">
+                  ×
+                </span>
+              )}
+              {reps.length > 0 && (
+                <span>
+                  <Figure text={reps[0]} />
+                </span>
+              )}
+            </p>
+          )}
+          {reps.slice(1).map((r) => (
+            <p key={r} className="text-sm text-navy-200">
+              {r}
+            </p>
+          ))}
+          {rest && (
+            <p className="text-sm text-navy-300">
+              休憩 <Num className="text-navy-100">{rest}</Num>
+            </p>
+          )}
+          {restNotes.map((n) => (
+            <p key={n} className="text-2xs text-navy-400">
+              {n}
+            </p>
+          ))}
+        </div>
+      )}
 
-    {load.length > 0 && <Section label="強さの目安">
-      <ul className="space-y-1">{load.map((l) => <li key={l} className="text-sm text-navy-100">{l}</li>)}</ul>
-    </Section>}
+      {load.length > 0 && (
+        <Section label="強さの目安">
+          <ul className="space-y-1">
+            {load.map((l) => (
+              <li key={l} className="text-sm text-navy-100">
+                {l}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
-    {start.length > 0 && <Section label="開始姿勢">
-      <div className="space-y-1">{start.map((l) => <p key={l} className="text-sm text-navy-100">{l}</p>)}</div>
-    </Section>}
+      {(start.length > 0 || steps.length > 0 || focus.length > 0) && (
+        <details open={!index} className="instructions">
+          <summary>動き方と注意点</summary>
+          {start.length > 0 && (
+            <Section label="開始姿勢">
+              <div className="space-y-1">
+                {start.map((l) => (
+                  <p key={l} className="text-sm text-navy-100">
+                    {l}
+                  </p>
+                ))}
+              </div>
+            </Section>
+          )}
 
-    {steps.length > 0 && <Section label="動作">
-      <ol className="space-y-2">{numberSteps(steps).map((st, i) => st.n === null
-        ? <li key={i} className="flex gap-3 pl-8">
-          <span className="min-w-0 flex-1 text-sm text-navy-200">{st.text}</span>
-        </li>
-        : <li key={i} className="flex gap-3">
-          <Num className="flex h-5 w-5 shrink-0 items-center justify-center rounded-pill bg-layer-10 text-2xs font-bold text-gold-500">{st.n}</Num>
-          <span className="min-w-0 flex-1 text-sm text-navy-100">{st.text}</span>
-        </li>)}</ol>
-    </Section>}
+          {steps.length > 0 && (
+            <Section label="動作">
+              <ol className="space-y-2">
+                {numberSteps(steps).map((st, i) =>
+                  st.n === null ? (
+                    <li key={i} className="flex gap-3 pl-8">
+                      <span className="min-w-0 flex-1 text-sm text-navy-200">{st.text}</span>
+                    </li>
+                  ) : (
+                    <li key={i} className="flex gap-3">
+                      <Num className="flex h-5 w-5 shrink-0 items-center justify-center rounded-pill bg-layer-10 text-2xs font-bold text-gold-500">
+                        {st.n}
+                      </Num>
+                      <span className="min-w-0 flex-1 text-sm text-navy-100">{st.text}</span>
+                    </li>
+                  ),
+                )}
+              </ol>
+            </Section>
+          )}
 
-    {focus.length > 0 && <Section label="ポイント">
-      <ul className="space-y-2">{focus.map((l) => <li key={l} className="flex gap-3">
-        <Check size={16} strokeWidth={2.5} aria-hidden="true" className="mt-0.5 shrink-0 text-gold-500" />
-        <span className="min-w-0 flex-1 text-sm text-navy-100">{l}</span>
-      </li>)}</ul>
-    </Section>}
-
-    {it.trainerNote && <Section label="トレーナー向けメモ（選手には出ない）">
-      {lines(it.trainerNote).map((l) => <p key={l} className="text-sm text-navy-300">{l}</p>)}
-    </Section>}
-  </div>
+          {focus.length > 0 && (
+            <Section label="ポイント">
+              <ul className="space-y-2">
+                {focus.map((l) => (
+                  <li key={l} className="flex gap-3">
+                    <Check size={16} strokeWidth={2.5} aria-hidden="true" className="mt-0.5 shrink-0 text-gold-500" />
+                    <span className="min-w-0 flex-1 text-sm text-navy-100">{l}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </details>
+      )}
+      {it.trainerNote && (
+        <Section label="トレーナー向けメモ（選手には出ない）">
+          {lines(it.trainerNote).map((l) => (
+            <p key={l} className="text-sm text-navy-300">
+              {l}
+            </p>
+          ))}
+        </Section>
+      )}
+    </div>
+  )
 }

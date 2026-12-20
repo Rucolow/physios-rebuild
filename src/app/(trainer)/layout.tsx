@@ -1,3 +1,4 @@
+import { localDate } from '@/lib/date'
 import { requireTrainer } from '@/lib/auth'
 import { TrainerNav } from '@/components/trainer/TrainerNav'
 import { TrainerHeader } from '@/components/trainer/TrainerHeader'
@@ -20,7 +21,7 @@ export default async function TrainerLayout({ children }: { children: React.Reac
       <div className="min-h-screen shell-bg text-navy-100 md:pl-rail">
         <TrainerHeader trainerName={trainer.name} initials={initialsOf(trainer.name)} />
         <div className="pb-nav md:pb-0">{children}</div>
-        <TrainerNav />
+        <TrainerNav date={localDate(trainer.time_zone)}/>
       </div>
     </RecorderProvider>
   )

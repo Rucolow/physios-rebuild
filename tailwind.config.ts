@@ -17,31 +17,31 @@ const config: Config = {
       transparent: 'transparent',
       current: 'currentColor',
       inherit: 'inherit',
-      white: '#FFFFFF',
+      white: '#F3F5F7',
       black: '#000000',
 
       // Navy — 面とテキストのニュートラル軸
       navy: {
-        DEFAULT: '#1A2747',
+        DEFAULT: '#1C2B3F',
         50:  '#F2F4F9',
-        100: '#DEE4F1',
-        200: '#BDC7DD',
-        300: '#9DA8C3',
-        400: '#7E89A6',
-        500: '#626D8C',
-        600: '#34406B',
-        700: '#101A35',
-        800: '#0D1530',
-        900: '#080E1F',
+        100: '#F3F5F7',
+        200: '#D3DDE9',
+        300: '#BFCADA',
+        400: '#95A6BD',
+        500: '#91A2BB',
+        600: '#293443',
+        700: '#151F2D',
+        800: '#0E1724',
+        900: '#080E17',
       },
 
       // Gold — 一次アクション・現在地・ブランド
       gold: {
-        DEFAULT: '#F2C14E',
+        DEFAULT: '#FFD047',
         200: '#F9E3A3',
         300: '#F7D679',
-        400: '#F4CC63',
-        500: '#F2C14E',
+        400: '#FFD047',
+        500: '#FFD047',
         600: '#D9A93C',
       },
 
@@ -61,10 +61,10 @@ const config: Config = {
       },
 
       // 状態色（Tailwind v3 既定値を転記。採用は 4 色相のみ）
-      emerald: { 300: '#6EE7B7', 400: '#34D399', 500: '#10B981', 600: '#059669' },
+      emerald: { 300: '#6EE7B7', 400: '#65E0BB', 500: '#10B981', 600: '#059669' },
       amber:   { 300: '#FCD34D', 400: '#FBBF24', 500: '#F59E0B', 600: '#D97706' },
-      red:     { 300: '#FCA5A5', 400: '#F87171', 500: '#EF4444', 600: '#DC2626' },
-      blue:    { 300: '#93C5FD', 400: '#60A5FA', 500: '#3B82F6', 600: '#2563EB' },
+      red:     { 300: '#FCA5A5', 400: '#FF8D7E', 500: '#EF4444', 600: '#DC2626' },
+      blue:    { 300: '#93C5FD', 400: '#94C4FF', 500: '#3B82F6', 600: '#2563EB' },
     },
 
     fontSize: {
@@ -156,12 +156,12 @@ const config: Config = {
         // 記事カードのサムネ未設定時グラデーション（§4-18）。6 種のみ。
         // 2026-08-30 改訂（J19-12）: 一点物 hex を廃棄し、パレット既存値
         // （navy 各値 + gold α/10）のみで構成する
-        'thumb-g1': 'linear-gradient(135deg, #1A2747, #0D1530 60%, #101A35)',
-        'thumb-g2': 'linear-gradient(135deg, #34406B, #101A35 55%, #0D1530)',
-        'thumb-g3': 'linear-gradient(150deg, #34406B, #1A2747 50%, #080E1F)',
-        'thumb-g4': 'linear-gradient(135deg, rgb(242 193 78 / 0.10), transparent 55%), linear-gradient(135deg, #1A2747, #0D1530)',
-        'thumb-g5': 'linear-gradient(160deg, #101A35, #0D1530 65%, #1A2747)',
-        'thumb-g6': 'linear-gradient(160deg, rgb(242 193 78 / 0.10), transparent 60%), linear-gradient(135deg, #101A35, #080E1F)',
+        'thumb-g1': 'linear-gradient(135deg, #1C2B3F, #0E1724 60%, #151F2D)',
+        'thumb-g2': 'linear-gradient(135deg, #293443, #151F2D 55%, #0E1724)',
+        'thumb-g3': 'linear-gradient(150deg, #293443, #1C2B3F 50%, #080E17)',
+        'thumb-g4': 'linear-gradient(135deg, rgb(242 193 78 / 0.10), transparent 55%), linear-gradient(135deg, #1C2B3F, #0E1724)',
+        'thumb-g5': 'linear-gradient(160deg, #151F2D, #0E1724 65%, #1C2B3F)',
+        'thumb-g6': 'linear-gradient(160deg, rgb(242 193 78 / 0.10), transparent 60%), linear-gradient(135deg, #151F2D, #080E17)',
       },
 
       maxWidth: {
