@@ -27,8 +27,11 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   return { ok: true, message: '保存しました。' }
 }
 
-export async function signOut() {
+export async function signOut(form: FormData) {
   const sb = await authClient()
-  await sb.auth.signOut()
+  // 既定の global では別のブラウザで進行中の録音も、保存後の再取得時にログアウトしてしまう。
+  const scope = form.get('scope') === 'global' ? 'global' : 'local'
+  const { error } = await sb.auth.signOut({ scope })
+  if (error) redirect('/settings?signOut=failed')
   redirect('/login')
 }

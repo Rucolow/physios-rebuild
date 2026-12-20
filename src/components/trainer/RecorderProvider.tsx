@@ -150,14 +150,19 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       setSec(s)
       if (s >= MAX_SEC) r.state === 'recording' && r.stop()
     }, 200)
-    cleanup.current = () => {
+    // 録音停止と画面の破棄の両方から呼ばれる。AudioContext は一度だけ閉じる。
+    let disposed = false
+    const dispose = () => {
+      if (disposed) return
+      disposed = true
       cancelAnimationFrame(raf)
       window.clearInterval(timer)
       stream.getTracks().forEach((t) => t.stop())
       void ctx.close()
     }
+    cleanup.current = dispose
     r.onstop = () => {
-      cleanup.current()
+      dispose()
       const heldMs = Date.now() - startedAt.current
       if (heldMs < MIN_HOLD_MS) {
         setState('idle')
