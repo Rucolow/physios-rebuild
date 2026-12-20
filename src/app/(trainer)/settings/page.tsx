@@ -1,3 +1,4 @@
+import { adminDb } from '@/lib/supabase/server'
 import { requireTrainer } from '@/lib/auth'
 import { trainerTerms } from '@/lib/roster'
 import { authClient } from '@/lib/supabase/server'
@@ -8,13 +9,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const signOutFailed = (await searchParams).signOut === 'failed'
   const trainer = await requireTrainer()
   const { data } = await (await authClient()).auth.getUser()
+  const {data:settings,error}=await adminDb().from('trainer').select('report_guidance').eq('id',trainer.id).single()
+  if(error)throw new Error('設定を取得できませんでした')
   const terms = await trainerTerms(trainer.id)
   return <main className="px-4 py-6">
     <div className="mx-auto max-w-form space-y-8">
       <h1 className="text-4xl font-bold text-white">設定</h1>
       <section className="space-y-4">
         <h2 className="text-xl font-bold text-white">プロフィール</h2>
-        <SettingsForm name={trainer.name} timeZone={trainer.time_zone} terms={terms} />
+        <SettingsForm guidance={settings.report_guidance??""} name={trainer.name} timeZone={trainer.time_zone} terms={terms} />
       </section>
       <section className="space-y-4">
         <h2 className="text-xl font-bold text-white">アカウント</h2>

@@ -1,0 +1,32 @@
+{
+  "viewports": {
+    "390": {
+      "elements": {
+        "root": {
+          "box": {
+            "height": 938.3
+          }
+        },
+        ".race-action#0": {
+          "box": {
+            "y": 765.7
+          }
+        }
+      }
+    },
+    "1440": {
+      "elements": {
+        "root": {
+          "box": {
+            "height": 918.39
+          }
+        },
+        ".race-action#0": {
+          "box": {
+            "y": 766.59
+          }
+        }
+      }
+    }
+  }
+}

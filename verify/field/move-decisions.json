@@ -1,0 +1,34 @@
+{
+  "viewports": {
+    "390": {
+      "elements": {
+        ".instructions#0": {
+          "box": {
+            "y": 658.8
+          }
+        },
+        ".race-action#0": {
+          "box": {
+            "x": 112,
+            "width": 258
+          }
+        }
+      }
+    },
+    "1440": {
+      "elements": {
+        ".instructions#0": {
+          "box": {
+            "y": 771.3
+          }
+        },
+        ".race-action#0": {
+          "box": {
+            "x": 112,
+            "width": 388
+          }
+        }
+      }
+    }
+  }
+}

@@ -25,11 +25,11 @@ function embedUrl(url: string): string | null {
  * 自前の置き場の動画は清水の縦撮りを 4:5 に切り抜いたもので、音なしで自動再生して繰り返す（2026-11-23 Rucolow）。
  * YouTube・Vimeo は 16:9 で埋め込む。動画の無い種目と、埋め込めない URL では何も出さない（有酸素は動画を付けないと 2026-11-24 に Rucolow が決めたので「準備中」は事実と違う）。
  */
-export function VideoFrame({ url, title }: { url: string | null; title: string }) {
+export function VideoFrame({ url, title, onFailure }: { url: string | null; title: string; onFailure?: () => void }) {
   const own = url ? isOwnStorageUrl(url) : false
   const embed = url && !own ? embedUrl(url) : null
   if (url && own) {
-    return <OwnVideo url={url} title={title} />
+    return <OwnVideo onFailure={onFailure} url={url} title={title} />
   }
   if (!embed) return null
   return (

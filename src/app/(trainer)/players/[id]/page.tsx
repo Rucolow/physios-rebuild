@@ -1,3 +1,4 @@
+import { ReportHistory, RotateLink } from './field'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
@@ -177,7 +178,8 @@ export default async function PlayerDetail({
                   このリンクを{head.name}さんと共有してください。選手はこのリンクからメニューを見て、実施と調子を記録できます。
                 </p>
                 <div className="mt-4">
-                  <CopyLink url={`${origin}/p/${head.token}`} />
+                  <CopyLink key={head.token} url={`${origin}/p/${head.token}`} />
+                  <RotateLink id={head.id} token={head.token} />
                 </div>
               </div>
             </div>
@@ -485,6 +487,7 @@ async function Report({ head, scale }: { head: PlayerHead; scale: ReportScale })
   )
   return (
     <>
+      <ReportHistory id={head.id} />
       {scale === 'week' && last && (
         <div className="weekly">
           <div className="split">

@@ -25,6 +25,7 @@ export interface PlayerDayItem {
 }
 
 export interface PlayerDay {
+  menu: string | null
   date: string
   today: string
   canMoveForward: boolean
@@ -86,7 +87,7 @@ export async function loadPlayerDay(player: { id: string; trainer_id: string }, 
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
-  if (!ep) return { date, today, canMoveForward: date < tomorrow, episode: null, rest: false, focus: null, items: null }
+  if (!ep) return { menu: null, date, today, canMoveForward: date < tomorrow, episode: null, rest: false, focus: null, items: null }
 
   if (date >= today) await prescribe(ep.id, date)
   const { data: rx } = await db
@@ -99,6 +100,7 @@ export async function loadPlayerDay(player: { id: string; trainer_id: string }, 
   const period = (rx?.row as unknown as { period_raw: string } | null)?.period_raw ?? null
   const items = rx ? toItems(rx.items) : null
   return {
+    menu: rx?.id ?? null,
     date,
     today,
     canMoveForward: date < tomorrow,

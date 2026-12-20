@@ -331,23 +331,15 @@ button.race-action {
   font-size: 18px;
   margin-bottom: 18px;
 }
-.condition [role='radio'] {
-  border-radius: 8px;
-  width: 13%;
-  height: 51px;
-  font-size: 17px;
-}
-.condition [aria-checked='false'] {
-  background: var(--tile);
-}
 .condition textarea {
   height: 106px;
+  line-height: 1.6;
   background: var(--paper);
   font-size: 16px;
   padding: 15px;
 }
 .condition [role='status'] {
-  margin: 30px 0 15px;
+  margin: 6px 0 10px;
 }
 .exercise[role='dialog'] {
   width: 100%;
@@ -1171,4 +1163,51 @@ nav:has(.recording) a {
   .recording .paper {
     display: none;
   }
+}
+
+/* 選手の記録。標準ラジオで矢印キーとフォーカス位置を維持する。 */
+.condition .score-choice {
+  flex: 1;
+  margin: 0;
+  cursor: pointer;
+}
+.score-choice span {
+  display: grid;
+  place-items: center;
+  min-height: 51px;
+  border-radius: 8px;
+  font-size: 17px;
+  font-weight: 700;
+  background: var(--tile);
+  color: var(--white, #f3f5f7);
+}
+.score-choice input:checked + span {
+  background: var(--gold, #ffd047);
+  color: var(--ink);
+}
+.score-choice input:focus-visible + span { outline: 2px solid white; outline-offset: 2px; }
+.condition label:has(input[type=checkbox]) { font-size: 15px; margin: 4px 0; }
+.health-link[data-error='true'] span { color: var(--alert); }
+.condition label:has(input[type=checkbox]) { margin-bottom: 0; }
+@media(max-width:365px) { .health-link { gap: 5px; font-size:14px; } .health-link span { font-size:12px; } }
+.field-tools:not(:empty) { padding-top: 10px; }
+.exercise .stop-field {
+  min-height: 48px;
+  min-width: 6em;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--sub);
+}
+.exercise .stop-field + .race-action { flex: 1; min-width: 0; }
+.exercise .dose p { word-break: normal; text-wrap: balance; }
+@media(max-width:365px) {
+  .condition [role=radiogroup] { margin-inline: -8px; gap: 2px; }
+  .exercise .stop-field + .race-action { font-size: 14px; padding-inline: 4px; }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  .exercise[role=dialog] { max-width: 100%; }
+  .exercise .move-body:has(video) { display:grid; grid-template-columns: 42% 1fr; }
+  .exercise .move-body video { grid-row: 1 / span 8; height: calc(100dvh - 100px); min-height: 0; }
+  .exercise .move-body:has(video) > :not(video) { grid-column: 2; }
+  .exercise .move-body:has(video) .exercise-name { padding-top: 54px; }
 }
