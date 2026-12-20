@@ -150,6 +150,11 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
 
   // 近況報告: 昨日のメニューが全部は済んでいない、痛みが上がった
   const alerts: DashboardAlert[] = []
+  const { data: inbox,error:inboxError }=await db.from('player_report_event')
+    .select('player_id,consult,exercise_name,pain_score,comment')
+    .in('player_id',ids).eq('legacy',false).is('reviewed_at',null)
+    .order('consult',{ascending:false}).order('recorded_at',{ascending:false})
+  if(inboxError)throw new Error('未確認の報告を取得できませんでした')
   for (const p of players ?? []) {
     const y = (rx ?? []).find((r) => r.player_id === p.id && r.target_on === yesterday && !r.is_rest_day)
     const items = (y?.items ?? []) as { done_at: string | null }[]
@@ -158,6 +163,13 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
       .sort((a, b) => a.reported_on.localeCompare(b.reported_on))
     const last = reps.at(-1)
     const prev = reps.at(-2)
+    const unread=inbox.filter(e=>e.player_id===p.id)
+    if(unread.length){
+      const urgent=unread.find(e=>e.exercise_name)||unread[0]
+      const reason=urgent.exercise_name?'途中終了・':urgent.consult?'相談・':''
+      alerts.push({playerId:p.id,playerName:nameOf.get(p.id)!,note:['痛み '+urgent.pain_score+'／6',urgent.exercise_name,urgent.comment].filter(Boolean).join('　'),tone:'act',label:reason+'未確認 '+unread.length+'件'})
+    }
+    if(unread.length) continue
     if (last && prev && (last.pain_score ?? 0) > (prev.pain_score ?? 0)) {
       alerts.push({
         playerId: p.id,

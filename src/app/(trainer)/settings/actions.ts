@@ -17,7 +17,7 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     return { ok: false, message: '時間帯を選んでください。' }
   }
   const db = adminDb()
-  const { error } = await db.from('trainer').update({ name, time_zone: tz }).eq('id', trainer.id)
+  const { error } = await db.from('trainer').update({ name, time_zone: tz, report_guidance:String(form.get('guidance')??'').trim()||null }).eq('id', trainer.id)
   if (error) return { ok: false, message: '保存できませんでした。もう一度お試しください。' }
   // よく使う言葉。改行か読点で区切る。列が無い環境（0008 の適用前）では保存できないので、その旨を返す
   const terms = [...new Set(String(form.get('terms') ?? '').split(/[\n、,，]/).map((t) => t.trim()).filter(Boolean))].slice(0, 60)

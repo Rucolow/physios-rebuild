@@ -39,7 +39,7 @@ export default async function DashboardPage() {
                 <strong>{a.playerName}</strong>
                 <b>{a.label}</b>
               </div>
-              {a.note && <p>{a.note}</p>}
+              {a.note && <p className="break-words line-clamp-3">{a.note}</p>}
               <div className="split text-sm text-navy-400">
                 {a.tone === 'act' ? '選手からの報告' : 'メニューの実施状況'}
                 <span className="flex items-center gap-2 text-gold-500">

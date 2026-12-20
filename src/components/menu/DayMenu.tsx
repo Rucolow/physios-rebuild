@@ -24,16 +24,20 @@ export function DayMenu({
   items,
   onToggle,
   checkable = false,
+  stopped = [],
+  onStop,
 }: {
   items: PlayerDayItem[]
   onToggle?: (it: PlayerDayItem) => Promise<void | boolean> | void
   checkable?: boolean
+  stopped?: string[]
+  onStop?: (item: PlayerDayItem) => boolean
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const open = items.find((i) => i.id === openId) ?? null
 
-  const next = items.find((i) => !i.done)
+  const next = items.find((i) => !i.done && !stopped.includes(i.id))
   const groups: { column: string; items: PlayerDayItem[] }[] = []
   for (const it of items) {
     const g = groups.at(-1)
@@ -56,11 +60,18 @@ export function DayMenu({
             </div>
             <div
               className={
-                checkable ? 'moves' : 'glass overflow-hidden rounded-card border border-layer-10 divide-y divide-layer-5'
+                checkable
+                  ? 'moves'
+                  : 'glass overflow-hidden rounded-card border border-layer-10 divide-y divide-layer-5'
               }
             >
               {g.items.map((it) => (
-                <div key={it.id} data-next={checkable && next === it} className="flex items-center">
+                <div
+                  key={it.id}
+                  id={checkable ? 'move-' + it.id : undefined}
+                  data-next={checkable && next === it}
+                  className="flex items-center"
+                >
                   {checkable && onToggle && (
                     <button
                       type="button"
@@ -92,10 +103,18 @@ export function DayMenu({
                     )}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className={cn('move-label block text-sm', it.done ? 'text-navy-400' : 'font-bold text-white')}>
+                      <span
+                        className={cn('move-label block text-sm', it.done ? 'text-navy-400' : 'font-bold text-white')}
+                      >
                         {it.name}
                       </span>
                       <span className={cn('block text-2xs', it.done ? 'text-navy-500' : 'text-navy-400')}>
+                        {it.saving && (
+                          <span role="status" className="block text-gold-400">
+                            保存中…
+                          </span>
+                        )}
+                        {!it.done && stopped.includes(it.id) && <span className="block text-gold-400">途中終了</span>}
                         {it.saveFailed && (
                           <span role="alert" className="block text-red-400">
                             保存できませんでした。もう一度お試しください。
@@ -107,6 +126,9 @@ export function DayMenu({
                             <Num mono>{d}</Num>
                           </span>
                         ))}
+                        {[it.sets, it.reps, it.load, it.rest].some((v) => v?.includes('\n')) && (
+                          <span className="text-gold-400">　詳細あり</span>
+                        )}
                       </span>
                     </span>
                     {it.done && !checkable ? (
@@ -145,23 +167,36 @@ export function DayMenu({
         }
         footer={
           open && onToggle ? (
-            <Button
-              variant={checkable ? 'primary' : 'secondary'}
-              className={checkable ? 'race-action' : undefined}
-              disabled={pending || open.saving}
-              onClick={async () => {
-                setPending(true)
-                try {
-                  const ok = await onToggle(open)
-                  if (checkable && ok) setOpenId(null)
-                } finally {
-                  setPending(false)
-                }
-              }}
-            >
-              {open.done ? '未実施に戻す' : checkable ? 'この種目を完了' : '実施した'}
-              {checkable && <Check size={20} />}
-            </Button>
+            <>
+              {onStop && !open.done && (
+                <button
+                  className="stop-field"
+                  disabled={pending || open.saving}
+                  onClick={() => {
+                    if (onStop(open)) setOpenId(null)
+                  }}
+                >
+                  途中で終了
+                </button>
+              )}
+              <Button
+                variant={checkable ? 'primary' : 'secondary'}
+                className={checkable ? 'race-action' : undefined}
+                disabled={pending || open.saving}
+                onClick={async () => {
+                  setPending(true)
+                  try {
+                    const ok = await onToggle(open)
+                    if (checkable && ok) setOpenId(null)
+                  } finally {
+                    setPending(false)
+                  }
+                }}
+              >
+                {open.done ? '未実施に戻す' : checkable ? 'この種目を完了' : '実施した'}
+                {checkable && <Check size={20} />}
+              </Button>
+            </>
           ) : undefined
         }
       >
@@ -227,6 +262,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 }
 
 function ExerciseDetail({ it, index }: { index?: number; it: PlayerDayItem }) {
+  const [videoFailed, setVideoFailed] = useState(false)
   const sets = lines(it.sets)[0]
   const reps = lines(it.reps)
   const [rest, ...restNotes] = lines(it.rest)
@@ -236,7 +272,7 @@ function ExerciseDetail({ it, index }: { index?: number; it: PlayerDayItem }) {
   const start = lines(it.startPosition)
   return (
     <div className={index ? 'move-body' : 'space-y-5'}>
-      <VideoFrame url={it.videoUrl} title={it.name} />
+      <VideoFrame onFailure={() => setVideoFailed(true)} url={it.videoUrl} title={it.name} />
 
       {index && (
         <div className="exercise-name">
@@ -322,8 +358,11 @@ function ExerciseDetail({ it, index }: { index?: number; it: PlayerDayItem }) {
         </Section>
       )}
 
+      {index && it.videoUrl && focus.length > 0 && (
+        <p className="mx-5 mb-3 text-sm text-navy-200">ポイント　{focus[0]}</p>
+      )}
       {(start.length > 0 || steps.length > 0 || focus.length > 0) && (
-        <details open={!index} className="instructions">
+        <details open={!index || !it.videoUrl || videoFailed} className="instructions">
           <summary>動き方と注意点</summary>
           {start.length > 0 && (
             <Section label="開始姿勢">

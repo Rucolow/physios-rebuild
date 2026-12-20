@@ -1,0 +1,21 @@
+{
+  "viewports": {
+    "390": {
+      "elements": {
+        "root": {
+          "box": {
+            "height": 2051.38
+          }
+        },
+        ".oa-page#0": {
+          "box": {
+            "height": 1904.88
+          }
+        }
+      }
+    },
+    "1440": {
+      "elements": {}
+    }
+  }
+}

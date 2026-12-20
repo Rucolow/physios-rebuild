@@ -41,3 +41,7 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## 選手報告の履歴
+
+選手画面の新版を公開する前に `supabase/migrations/0012_field_reports.sql` を一度適用します。日別の condition_report を維持し、時刻別の player_report_event と同じトランザクションで保存します。移行前の日別の値は次の更新時に前回の記録として残します。既存の日別データに過去の変更履歴を補完することはできません。運用手順は docs/first-day.md を参照してください。
