@@ -1,12 +1,11 @@
 import 'server-only'
 import { adminDb } from '@/lib/supabase/server'
-import { addDays, daysBetween, localDate } from '@/lib/date'
+import { addDays, daysBetween, eventTime, localDate } from '@/lib/date'
 import { personName } from '@/lib/format/name'
 import { loadRejoin, type Participation } from '@/lib/rejoin'
 
 const WD = ['日', '月', '火', '水', '木', '金', '土']
 export const mdw = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}（${WD[new Date(`${iso}T00:00:00Z`).getUTCDay()]}）`
-const hhmm = (at: string, tz: string) => new Intl.DateTimeFormat('ja-JP', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
 
 export interface BoardEvent {
   id: string
@@ -98,7 +97,7 @@ export async function loadTeamBoard(teamId: string, tz: string, range: { from: s
       return {
         id: e.id,
         date,
-        time: e.kind === 'off' ? null : hhmm(e.starts_at, tz),
+        time: e.kind === 'off' ? null : eventTime(e.starts_at, tz),
         kind: e.kind as BoardEvent['kind'],
         title: e.kind === 'match' ? `vs ${e.opponent ?? '相手未定'}` : e.kind === 'training' ? 'チーム練習' : 'オフ',
         detail: [e.kind === 'match' && e.home_away ? (e.home_away === 'home' ? 'ホーム' : 'アウェイ') : null, e.venue, e.note].filter(Boolean).join(' ・ ') || null,

@@ -42,6 +42,8 @@ export function DayMenu({ items, onToggle, checkable = false }: { items: PlayerD
               type="button"
               role="checkbox"
               aria-checked={it.done}
+              disabled={it.saving}
+              aria-busy={it.saving}
               aria-label={`${it.name}を${it.done ? '未実施に戻す' : '実施した'}`}
               onClick={() => onToggle(it)}
               className="flex h-14 w-14 shrink-0 items-center justify-center"
@@ -58,6 +60,7 @@ export function DayMenu({ items, onToggle, checkable = false }: { items: PlayerD
               <span className="min-w-0 flex-1">
                 <span className={cn('block text-sm', it.done ? 'text-navy-400' : 'font-bold text-white')}>{it.name}</span>
                 <span className={cn('block text-2xs', it.done ? 'text-navy-500' : 'text-navy-400')}>
+                  {it.saveFailed && <span role="alert" className="block text-red-400">保存できませんでした。もう一度お試しください。</span>}
                   {rowDose(it).map((d, i) => <span key={i}>{i > 0 && ' ・ '}<Num mono>{d}</Num></span>)}
                 </span>
               </span>

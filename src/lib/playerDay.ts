@@ -20,6 +20,8 @@ export interface PlayerDayItem {
   /** トレーナー向けのメモ（目的など）。選手の画面の読み込みでは取らない */
   trainerNote?: string | null
   done: boolean
+  saving?: boolean
+  saveFailed?: boolean
 }
 
 export interface PlayerDay {

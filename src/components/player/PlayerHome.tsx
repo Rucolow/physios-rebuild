@@ -27,10 +27,13 @@ export function PlayerHome({ token, name, day, stage }: { token: string; name: s
   const done = items.filter((i) => i.done).length
 
   async function toggle(it: PlayerDayItem) {
+    if (it.saving) return
     const next = !it.done
-    setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, done: next } : x)))
+    setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, done: next, saving: true, saveFailed: false } : x)))
     const res = await fetch(`/api/p/${token}/done`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: it.id, done: next }) }).catch(() => null)
-    if (!res?.ok) setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, done: it.done } : x)))
+    setItems((prev) => prev.map((x) => x.id === it.id
+      ? { ...x, done: res?.ok ? next : it.done, saving: false, saveFailed: !res?.ok }
+      : x))
   }
 
   return <div className="space-y-10 pt-6">

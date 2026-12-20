@@ -5,7 +5,7 @@ knowledge の `fsnz/PHYSIOS/plan.md` の範囲で作る PHYSIOS。清水の一�
 - 記録: 音声メモ → 文字起こし（Deepgram・EU）→ 選手ごとの下書き（Claude API）→ 夜の「今日のダイジェスト」で要確認だけ答えて一括で確定 → カルテ
 - 処方: 確定した今の時期（清水のプロトコルの表1の行）→ 翌日のメニュー → 朝のブリーフィング → 選手の画面で実施を付ける
 
-選手の画面（`/p/<token>`）はストア版で Capacitor に包む前提で、Service Worker・ホーム画面への追加・Web Push を持たない。
+選手は専用リンク（`/p/<token>`）からブラウザで開く。ホーム画面用のアイコンとマニフェストがある。オフライン動作と Web Push は未対応。
 
 ## 守っていること
 
@@ -18,7 +18,7 @@ knowledge の `fsnz/PHYSIOS/plan.md` の範囲で作る PHYSIOS。清水の一�
 
 ## 環境変数
 
-`.env.example` を見る。Vercel にも同じ名前で入れる（`SUPABASE_DB_URL` は不要）。
+`.env.example` を見る。Vercel にも同じ名前で入れる（`SUPABASE_DB_URL` は不要）。動画の配信元はビルド時に `SUPABASE_URL` の origin から決まる。URL を変更した場合は再ビルドする。
 
 ## 立ち上げの手順
 

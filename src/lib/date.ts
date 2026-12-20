@@ -22,6 +22,12 @@ export function localTime(timeZone: string, at: string | Date): string {
   return new Intl.DateTimeFormat('ja-JP', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
 }
 
+/** 既存のチーム予定は時刻を省略すると現地の午前0時で保存される。 */
+export function eventTime(at: string, tz: string): string | null {
+  const time = localTime(tz, at)
+  return time === '00:00' ? null : time
+}
+
 const WD = ['日', '月', '火', '水', '木', '金', '土']
 export function jaDate(iso: string): { md: string; wd: string; full: string } {
   const d = new Date(`${iso}T00:00:00Z`)

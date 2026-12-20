@@ -97,7 +97,7 @@ function EventLine({ e, playerHref, eventAction }: { e: BoardEvent; playerHref?:
     <span className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-pill', e.kind === 'match' ? 'bg-gold-400' : e.kind === 'training' ? 'border-2 border-navy-300' : 'bg-layer-20')} aria-hidden="true" />
     <div className="min-w-0 flex-1">
       <p className="flex flex-wrap items-baseline gap-x-2">
-        {e.time && <Num mono className="text-sm text-navy-300">{e.time}</Num>}
+        {e.kind !== 'off' && <Num mono className="text-sm text-navy-300">{e.time ?? '時刻未定'}</Num>}
         <span className={cn('text-sm', e.kind === 'off' ? 'text-navy-400' : 'font-bold text-white')}>{e.title}</span>
         {e.score && <Num mono className="text-sm text-navy-200">{e.score.for} - {e.score.against}</Num>}
         {e.movedFrom && <span className="text-2xs font-bold text-amber-400">{mdw(e.movedFrom)} から変更</span>}
