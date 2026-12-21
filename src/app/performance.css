@@ -384,12 +384,15 @@ button.race-action {
 .exercise-name:first-child {
   padding-top: 84px;
 }
-.exercise video {
+.exercise .move-body {
+  --video-title-gap: 18px;
+}
+.exercise .move-body video {
   width: 100%;
   object-fit: contain;
   background: black;
   min-height: 220px;
-  height: min(125vw, calc(100svh - 300px));
+  height: calc(min(125vw, 100svh - 300px) - var(--video-title-gap));
 }
 .dose {
   display: flex;
@@ -406,6 +409,9 @@ button.race-action {
 }
 .dose p {
   margin-top: 7px;
+}
+.dose .text-xl + span {
+  margin-inline-start: 6px;
 }
 .dose .text-xl {
   display: inline-block;
@@ -1087,7 +1093,7 @@ nav:has(.recording) {
   padding-top: 8px;
 }
 .move-body > video + .exercise-name {
-  padding-top: 0;
+  padding-top: var(--video-title-gap);
 }
 .move-body > .exercise-name:first-child {
   padding-top: 84px;
