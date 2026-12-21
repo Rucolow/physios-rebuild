@@ -223,7 +223,7 @@ export function RecorderProvider({ children, owner }: { children: ReactNode; own
     <Ctx.Provider value={{ state, sec, levels, silent, press: () => void press(), release, openText: () => state === 'idle' && !unsent && setTyping(true) }}>
       {children}
       {unsent && state === 'idle' && (
-        <div role="alert" className="fixed inset-x-4 bottom-fab z-nav mx-auto max-w-form rounded-field border border-layer-10 bg-navy px-4 py-3 text-sm text-navy-100 shadow-e2">
+        <div role="alert" className="fixed inset-x-4 bottom-fab z-overlay mx-auto max-w-form rounded-field border border-layer-10 bg-navy px-4 py-3 text-sm text-navy-100 shadow-e2">
           <p>{message}この画面に{unsent.has('audio') ? '録音' : '入力文'}を一時保管しています。画面を閉じずに再送してください。</p>
           <div className="mt-3 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => {
@@ -239,7 +239,7 @@ export function RecorderProvider({ children, owner }: { children: ReactNode; own
       {!unsent && message && state === 'idle' && (
         <p
           role="status"
-          className="fixed inset-x-4 bottom-fab z-nav mx-auto max-w-form rounded-field border border-layer-10 bg-navy px-4 py-3 text-sm text-navy-100 shadow-e2"
+          className="fixed inset-x-4 bottom-fab z-overlay mx-auto max-w-form rounded-field border border-layer-10 bg-navy px-4 py-3 text-sm text-navy-100 shadow-e2"
         >
           {message}
         </p>
