@@ -34,7 +34,7 @@ export default async function DigestPage() {
       .order('seq'),
     db
       .from('voice_memo')
-      .select('id, recorded_at, local_date, storage_path, error, status, created_at')
+      .select('id, recorded_at, local_date, input_kind, storage_path, error, status, created_at')
       .eq('trainer_id', trainer.id)
       .in('status', ['failed', 'received', 'transcribed'])
       .gte('local_date', addDays(today, -7))
@@ -116,7 +116,8 @@ export default async function DigestPage() {
         time: (m.local_date === today ? '' : `${Number(m.local_date.slice(5, 7))}/${Number(m.local_date.slice(8, 10))} `) + localTime(trainer.time_zone, m.recorded_at),
         audioUrl: m.storage_path ? (signed.get(m.storage_path) ?? null) : null,
         silent: m.error === '声が入っていませんでした',
-        typed: !m.storage_path,
+        typed: m.input_kind === 'text',
+        missingAudio: m.input_kind === 'voice' && !m.storage_path,
       }))}
       ctx={ctx}
     />

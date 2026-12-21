@@ -47,7 +47,7 @@ function pickMime(): string {
  * 録音の仕組み（下部ナビ中央のボタンを長押ししている間だけ録音し、離すと止めて送る）と、
  * 文字のメモの面・結果の知らせを持つ。
  */
-export function RecorderProvider({ children }: { children: ReactNode }) {
+export function RecorderProvider({ children, owner }: { children: ReactNode; owner?: string }) {
   const router = useRouter()
   const [state, setState] = useState<State>('idle')
   const [sec, setSec] = useState(0)
@@ -56,6 +56,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null)
   const [typing, setTyping] = useState(false)
   const [text, setText] = useState('')
+  const [unsent, setUnsent] = useState<FormData | null>(null)
+  const sending = useRef(false)
   const rec = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
   const held = useRef(false)
@@ -64,28 +66,49 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => cleanup.current(), [])
   useEffect(() => {
-    if (!message) return
+    if (!message || unsent) return
     const t = window.setTimeout(() => setMessage(null), 8000)
     return () => window.clearTimeout(t)
-  }, [message])
+  }, [message, unsent])
+
+  // 保存確認まではこの画面のメモリだけで保持する。端末のストレージには残さない。
+  useEffect(() => {
+    if (!unsent && state !== 'processing') return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsent, state])
 
   const send = useCallback(
     async (body: FormData, wasSilent = false) => {
+      if (sending.current) return
+      sending.current = true
       setState('processing')
+      setMessage(null)
       try {
+        if (owner && !body.has('requestId')) {
+          body.set('owner', owner)
+          body.set('requestId', crypto.randomUUID())
+        }
         const res = await fetch('/api/memo', { method: 'POST', body })
-        const json = (await res.json().catch(() => null)) as { message: string } | null
-        // 受け取った後にサーバが時間切れになったときは JSON が返らない。録音は先に保存してあり、ダイジェストに「やり直す」で出る
-        // 判定を誤っても録音を失わないよう、無音に見えた録音も送ってから知らせる
-        setMessage(wasSilent ? SILENT_MESSAGE : (json?.message ?? '処理が途中で止まりました。録音は残っていて、ダイジェストからやり直せます。'))
+        const json = await res.json().catch(() => null)
+        if (!json?.received && !(res.ok && Number.isInteger(json?.drafts))) {
+          setUnsent(body)
+          setMessage(json?.message ?? '送信結果を確認できませんでした。')
+          return
+        }
+        setUnsent(null)
+        setMessage(wasSilent && res.ok && !json.drafts ? SILENT_MESSAGE : json.message)
         router.refresh()
       } catch {
-        setMessage('いま記録の処理ができません。録音は残っていません。もう一度お試しください。')
+        setUnsent(body)
+        setMessage('通信が途切れました。')
       } finally {
+        sending.current = false
         setState('idle')
       }
     },
-    [router],
+    [router, owner],
   )
 
   const stop = useCallback(() => {
@@ -93,7 +116,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const press = useCallback(async () => {
-    if (state !== 'idle') return
+    if (state !== 'idle' || unsent) return
     held.current = true
     setMessage(null)
     setState('starting')
@@ -172,6 +195,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       const type = r.mimeType || mime || 'audio/webm'
       const fd = new FormData()
       fd.append('audio', new Blob(chunks.current, { type }), 'memo')
+      chunks.current = []
       void send(fd, noSound())
     }
     rec.current = r
@@ -179,7 +203,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     setSec(0)
     setState('recording')
     navigator.vibrate?.(15)
-  }, [send, state])
+  }, [send, state, unsent])
 
   const release = useCallback(() => {
     held.current = false
@@ -187,7 +211,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   }, [stop])
 
   function submitText() {
-    if (!text.trim()) return
+    if (!text.trim() || state !== 'idle' || unsent) return
     const fd = new FormData()
     fd.append('text', text)
     setText('')
@@ -196,9 +220,23 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ state, sec, levels, silent, press: () => void press(), release, openText: () => setTyping(true) }}>
+    <Ctx.Provider value={{ state, sec, levels, silent, press: () => void press(), release, openText: () => state === 'idle' && !unsent && setTyping(true) }}>
       {children}
-      {message && state === 'idle' && (
+      {unsent && state === 'idle' && (
+        <div role="alert" className="fixed inset-x-4 bottom-fab z-nav mx-auto max-w-form rounded-field border border-layer-10 bg-navy px-4 py-3 text-sm text-navy-100 shadow-e2">
+          <p>{message}この画面に{unsent.has('audio') ? '録音' : '入力文'}を一時保管しています。画面を閉じずに再送してください。</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => {
+              if (window.confirm('この画面に残したメモを破棄しますか？ 受信済みの記録は消えません。')) {
+                setUnsent(null)
+                setMessage(null)
+              }
+            }}>破棄</Button>
+            <Button variant="primary" onClick={() => void send(unsent)}>再送する</Button>
+          </div>
+        </div>
+      )}
+      {!unsent && message && state === 'idle' && (
         <p
           role="status"
           className="fixed inset-x-4 bottom-fab z-nav mx-auto max-w-form rounded-field border border-layer-10 bg-navy px-4 py-3 text-sm text-navy-100 shadow-e2"

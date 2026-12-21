@@ -23,12 +23,14 @@ export function confirmReasonOf(seg: Pick<InterpretedSegment, 'kind' | 'player_i
 export async function ingestMemo(
   trainer: Trainer,
   input: { kind: 'voice'; audio: ArrayBuffer; mimeType: string } | { kind: 'text'; text: string },
-): Promise<{ memoId: string; drafts: number }> {
+  requestId?: string,
+) {
   const db = adminDb()
   const now = new Date()
-  const { data: memo, error } = await db
+  const { data: created, error } = await db
     .from('voice_memo')
     .insert({
+      id: requestId,
       trainer_id: trainer.id,
       recorded_at: now.toISOString(),
       local_date: localDate(trainer.time_zone, now),
@@ -37,22 +39,43 @@ export async function ingestMemo(
     })
     .select('id, local_date')
     .single()
-  if (error) throw error
+  let memo = created
+  if (error?.code === '23505' && requestId) {
+    // 再送が初回の処理中に届いても、音声処理・下書き生成を二重に始めない。
+    const { data: existing } = await db.from('voice_memo')
+      .select('status,input_kind,storage_path').eq('trainer_id', trainer.id).eq('id', requestId).maybeSingle()
+    if (!existing || existing.input_kind !== input.kind) throw error
+    if (existing.status === 'failed' && input.kind === 'voice' && !existing.storage_path) {
+      const { data, error: retryError } = await db.from('voice_memo')
+        .update({ status: 'received', error: null }).eq('trainer_id', trainer.id).eq('id', requestId)
+        .eq('status', 'failed').is('storage_path', null).select('id, local_date').maybeSingle()
+      if (retryError) throw retryError
+      if (!data) return { received: 'received' }
+      memo = data
+    } else {
+      return { received: existing.status as string }
+    }
+  }
+  if (!memo) throw error
 
   if (input.kind === 'voice') {
     try {
       const ext = input.mimeType.includes('mp4') ? 'm4a' : input.mimeType.includes('ogg') ? 'ogg' : 'webm'
       const path = `${trainer.id}/${memo.local_date}/${memo.id}.${ext}`
-      const up = await db.storage.from('voice').upload(path, input.audio, { contentType: input.mimeType, upsert: false })
+      const up = await db.storage.from('voice').upload(path, input.audio, { contentType: input.mimeType, upsert: !created })
       if (up.error) throw up.error
       // 文字起こしより前に置き場を記録する（失敗しても音声からやり直せるように）
-      await db.from('voice_memo').update({ storage_path: path }).eq('id', memo.id)
+      await db.from('voice_memo').update({ storage_path: path }).eq('id', memo.id).throwOnError()
     } catch (e) {
       await markFailed(memo.id, e)
-      throw e
+      return { uploadFailed: true as const }
     }
   }
-  return processMemo(trainer, { id: memo.id, local_date: memo.local_date }, input.kind === 'voice' ? { audio: input.audio, mimeType: input.mimeType } : null)
+  try {
+    return await processMemo(trainer, memo, input.kind === 'voice' ? { audio: input.audio, mimeType: input.mimeType } : null)
+  } catch {
+    return { received: 'failed' }
+  }
 }
 
 /** 処理が途中で止まった（サーバの時間切れなど）とみなすまでの時間。上限 300 秒より長く取る */

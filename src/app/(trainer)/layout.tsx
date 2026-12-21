@@ -17,7 +17,7 @@ function initialsOf(name: string) {
 export default async function TrainerLayout({ children }: { children: React.ReactNode }) {
   const trainer = await requireTrainer()
   return (
-    <RecorderProvider>
+    <RecorderProvider key={trainer.id} owner={trainer.id}>
       <div className="min-h-screen shell-bg text-navy-100 md:pl-rail">
         <TrainerHeader trainerName={trainer.name} initials={initialsOf(trainer.name)} />
         <div className="pb-nav md:pb-0">{children}</div>
