@@ -42,7 +42,7 @@ interface Props {
   dateLabel: { full: string; wd: string }
   pending: DigestItem[]
   resolved: DigestItem[]
-  failed: { id: string; time: string; audioUrl: string | null; silent?: boolean; typed?: boolean }[]
+  failed: { id: string; time: string; audioUrl: string | null; silent?: boolean; typed?: boolean; missingAudio?: boolean }[]
   ctx: DigestContext
   /** 見本の表示。確定を押しても書かない */
   preview?: boolean
@@ -268,14 +268,16 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
                 <div key={m.id} className="flex items-center gap-4 px-5 py-3">
                   <span className="min-w-11 shrink-0 font-mono text-sm text-navy-400 nums">{m.time}</span>
                   <p className="min-w-0 flex-1 text-sm text-navy-200">
-                    {m.silent
-                      ? '声が入っていませんでした。7 日たつと消えます。'
-                      : m.typed
-                        ? '文のメモを記録にできませんでした。'
-                        : '文字起こしか解釈に失敗しました。'}
+                    {m.missingAudio
+                      ? '音声を保存できませんでした。録音した画面に残っていれば再送してください。'
+                      : m.silent
+                        ? '声が入っていませんでした。7 日たつと消えます。'
+                        : m.typed
+                          ? '文のメモを記録にできませんでした。'
+                          : '文字起こしか解釈に失敗しました。'}
                   </p>
                   {m.audioUrl && !m.silent && <AudioButton url={m.audioUrl} start={0} />}
-                  {!m.silent && <RetryButton memoId={m.id} />}
+                  {!m.silent && !m.missingAudio && <RetryButton memoId={m.id} />}
                 </div>
               ))}
             </div>
