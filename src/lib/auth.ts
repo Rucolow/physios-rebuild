@@ -9,15 +9,21 @@ export interface Trainer {
   time_zone: string
 }
 
-/** ログイン中のトレーナー。いなければ null */
-export const currentTrainer = cache(async function currentTrainer(): Promise<Trainer | null> {
+// Share the verified user only within this server render, including layout and page.
+export const verifiedUserId = cache(async () => {
   const sb = await authClient()
   const { data } = await sb.auth.getUser()
-  if (!data.user) return null
+  return data.user?.id ?? null
+})
+
+/** ログイン中のトレーナー。いなければ null */
+export const currentTrainer = cache(async function currentTrainer(): Promise<Trainer | null> {
+  const id = await verifiedUserId()
+  if (!id) return null
   const { data: t } = await adminDb()
     .from('trainer')
     .select('id, name, time_zone')
-    .eq('auth_user_id', data.user.id)
+    .eq('auth_user_id', id)
     .maybeSingle()
   return t
 })

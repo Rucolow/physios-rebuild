@@ -1,0 +1,13 @@
+/* Same variable font as the full Japanese fallback. Resolve common UI text
+   in one file instead of looking up dozens of separate unicode ranges. */
+@font-face {
+  font-family: 'Trainer Noto Sans JP';
+  src: url('./fonts/trainer-jp.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+.shell-bg.font-sans {
+  --font-noto-sans-jp: 'Trainer Noto Sans JP', 'Noto Sans JP Variable';
+}
