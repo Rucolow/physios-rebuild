@@ -27,7 +27,6 @@ import {
   UndoReturnButton,
   WatchButton,
 } from '@/components/player-detail/PlayerTools'
-import { listTeams } from '@/lib/team'
 import { KarteDateNav } from '@/components/player-detail/KarteDateNav'
 
 export const dynamic = 'force-dynamic'
@@ -55,12 +54,8 @@ export default async function PlayerDetail({
 }) {
   const [{ id }, { tab: tabParam, d, scale }] = await Promise.all([params, searchParams])
   const tab: Tab = TABS.find((t) => t.id === tabParam)?.id ?? 'training'
-  const trainer = await requireTrainer()
-  const [head, teams] = await Promise.all([
-    loadPlayerHead(trainer, id, tab === 'training'),
-    listTeams(trainer.id),
-  ])
-  if (!head) notFound()
+  const [trainer, head] = await Promise.all([requireTrainer(), loadPlayerHead(id, tab === 'training')])
+  if (!head || head.trainerId !== trainer.id) notFound()
   const h = await headers()
   const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`
   const part = head.participation ? PART[head.participation] : { word: '合流の目安なし', tone: 'oa-part--unset' }
@@ -136,7 +131,7 @@ export default async function PlayerDetail({
                     given={head.givenName}
                     aliases={head.aliases}
                     team={head.team}
-                    teams={teams.map((t) => t.name)}
+                    teams={head.teams}
                   />
                 </div>
                 {head.active.length > 1 && (

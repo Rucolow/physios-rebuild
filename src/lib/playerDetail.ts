@@ -1,10 +1,10 @@
 import 'server-only'
 import { adminDb } from '@/lib/supabase/server'
 import { addDays, daysBetween, localDate, weekSince } from '@/lib/date'
-import { joinableText, rejoinForEpisodes } from '@/lib/rejoin'
+import { joinableText, calculateRejoin } from '@/lib/rejoin'
 import { personName } from '@/lib/format/name'
 import { toItems, type PlayerDayItem } from '@/lib/playerDay'
-import type { Trainer } from '@/lib/auth'
+import { verifiedUserId } from '@/lib/auth'
 
 export type Participation = 'full' | 'limited' | 'out'
 
@@ -44,32 +44,37 @@ export async function loadKarteFields(playerId: string): Promise<string[]> {
   return f.length ? f : KARTE_DEFAULT.map(([l]) => l)
 }
 
-export async function loadPlayerHead(trainer: Trainer, id: string, includeWeek: boolean) {
-  const db = adminDb()
-  const { data: p } = await db
-    .from('player')
-    .select('id, family_name, given_name, aliases, team, team_id, share_token, is_fictional, watch:watch_period(released_at), episodes:injury_episode(id, label, injured_on, status, protocol_id, created_at, closed_on)')
-    .eq('id', id)
-    .eq('trainer_id', trainer.id)
-    .eq('is_active', true)
-    .maybeSingle().throwOnError()
-  if (!p) return null
-  const today = localDate(trainer.time_zone)
-  const past = p.episodes.filter(e => e.status === 'closed')
-    .sort((a,b) => b.injured_on.localeCompare(a.injured_on))
-    .map(e => ({ id: e.id, label: e.label, injuredOn: e.injured_on, closedOn: e.closed_on }))
-  const current = p.episodes.filter(e => e.status === 'active')
+type MenuRow = {
+  target_on: string; injury_episode_id: string; period: string | null; day_group: WeekDay['dayGroup']
+  is_rest_day: boolean; focus: string | null; items: unknown[]
+}
+type TrainerDetail = {
+  id: string; trainer_id: string; family_name: string; given_name: string; aliases: string[]
+  team: string | null; team_id: string | null; share_token: string; is_fictional: boolean
+  today: string; watching: boolean; teams: string[]
+  past: { id: string; label: string; injuredOn: string; closedOn: string | null }[]
+  episodes: (Parameters<typeof calculateRejoin>[0][number] & { created_at: string })[]
+  steps: Parameters<typeof calculateRejoin>[1]
+  menus: MenuRow[] | null
+}
+
+export async function loadPlayerHead(id: string, includeWeek: boolean) {
+  const user = await verifiedUserId()
+  if (!user) return null
+  // The RPC verifies the active player's owner before generating or returning data.
+  const { data } = await adminDb().rpc('trainer_detail', {
+    p_user: user, p_player: id, p_week: includeWeek,
+  }).throwOnError()
+  if (!data) return null
+  const p = data as TrainerDetail
+  const { today, past, episodes: current } = p
   const active = [...current].sort((a,b) => b.created_at.localeCompare(a.created_at))
     .map(e => ({ id: e.id, label: e.label, injuredOn: e.injured_on, week: weekSince(e.injured_on, today), protocolId: e.protocol_id }))
-  // Only start these reads after membership has been checked. Never warm
-  // another athlete's menu or cache completed sets between requests.
-  const [rejoin, week] = await Promise.all([
-    rejoinForEpisodes(current.map(e => ({ ...e, player_id: p.id })), today),
-    includeWeek && active.length ? loadWeek({ id: p.id, trainerId: trainer.id, today, active }) : null,
-  ])
-  const s = rejoin.get(p.id)
+  const s = calculateRejoin(current, p.steps, today).get(p.id)
   return {
-    week,
+    week: p.menus ? formatWeek(today, active, p.menus) : null,
+    trainerId: p.trainer_id,
+    teams: p.teams,
     id: p.id,
     name: personName(p.family_name, p.given_name),
     familyName: p.family_name,
@@ -85,31 +90,16 @@ export async function loadPlayerHead(trainer: Trainer, id: string, includeWeek: 
     participation: s ? s.status : 'full' as const,
     restriction: s ? joinableText(s) : null,
     expectedReturn: s?.fullOn ?? null,
-    watching: p.watch.some(w => w.released_at === null),
+    watching: p.watching,
   }
 }
 export type PlayerHead = NonNullable<Awaited<ReturnType<typeof loadPlayerHead>>>
 
-/** 今週の月曜から明日まで。今日と明日のまだ組まれていないメニューはここで組む */
-async function loadWeek(head: {
-  trainerId: string
-  id: string
-  today: string
-  active: { id: string; label: string }[]
-}): Promise<{ from: string; to: string; days: WeekDay[] }> {
-  const db = adminDb()
-  const dow = new Date(`${head.today}T00:00:00Z`).getUTCDay()
-  const from = addDays(head.today, -((dow + 6) % 7))
-  const to = addDays(head.today, 1)
-  const { data } = await db.rpc('rehab_week', {
-    p_trainer: head.trainerId, p_player: head.id, p_today: head.today,
-  }).throwOnError()
-  if (!data) throw new Error('週間メニューを取得できません')
-  const label = new Map(head.active.map((e) => [e.id, e.label]))
-  const visible = data as {
-    target_on: string; injury_episode_id: string; period: string | null; day_group: WeekDay['dayGroup']
-    is_rest_day: boolean; focus: string | null; items: unknown[]
-  }[]
+function formatWeek(today: string, active: { id: string; label: string }[], visible: MenuRow[]) {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay()
+  const from = addDays(today, -((dow + 6) % 7))
+  const to = addDays(today, 1)
+  const label = new Map(active.map((e) => [e.id, e.label]))
   const days = visible.map((r) => ({
     date: r.target_on,
     episodeLabel: label.get(r.injury_episode_id) ?? '',
