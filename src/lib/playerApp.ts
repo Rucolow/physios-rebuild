@@ -1,4 +1,6 @@
 import 'server-only'
+import { ensureDays } from './prescribe'
+import { loadPlayerDay } from './playerDay'
 import { adminDb } from '@/lib/supabase/server'
 import { daysBetween, localDate, weekSince } from '@/lib/date'
 import { loadRejoin } from '@/lib/rejoin'
@@ -27,25 +29,13 @@ async function tzOf(trainerId: string) {
   return data
 }
 
-async function activeEpisode(playerId: string) {
-  const { data } = await adminDb()
-    .from('injury_episode')
-    .select('id, label, injured_on, protocol_id')
-    .eq('player_id', playerId)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  return data
-}
-
 /** ホームの上半分: 復帰までの輪・段階（表1の時期）・今日の調子 */
-export async function loadPlayerStage(player: { id: string; trainer_id: string }): Promise<PlayerStage> {
+export async function loadPlayerHome(player: { id: string; trainer_id: string }) {
   const db = adminDb()
   const settings = await tzOf(player.trainer_id)
   const today = localDate(settings.time_zone)
-  const [ep, rejoin, { data: cond, error }, events] = await Promise.all([
-    activeEpisode(player.id),
+  const [[selected], rejoin, { data: cond, error }, events] = await Promise.all([
+    ensureDays(player.trainer_id, [player.id], [today]),
     loadRejoin([player.id], today),
     db
       .from('condition_report')
@@ -62,23 +52,14 @@ export async function loadPlayerStage(player: { id: string; trainer_id: string }
   ])
   if (error || events.error) throw new Error('本日の報告を取得できません')
   let stage: PlayerStage['stage'] = null
-  if (ep?.protocol_id) {
-    const [{ data: rows }, { data: pos }] = await Promise.all([
-      db
-        .from('protocol_menu_row')
-        .select('id, row_index, period_raw')
-        .eq('protocol_id', ep.protocol_id)
-        .order('row_index'),
-      db
-        .from('menu_position')
-        .select('menu_row_id')
-        .eq('injury_episode_id', ep.id)
-        .lte('anchor_on', today)
-        .order('set_at', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ])
-    const i = (rows ?? []).findIndex((r) => r.id === pos?.menu_row_id)
+  const [day, { data: rows }] = await Promise.all([
+    loadPlayerDay(selected, today),
+    selected.proto ? db.from('protocol_menu_row').select('id, row_index, period_raw')
+      .eq('protocol_id', selected.proto).order('row_index').throwOnError() : { data: null },
+  ])
+  const ep = selected.injured && selected.label ? { injured_on: selected.injured, label: selected.label } : null
+  if (selected.proto) {
+    const i = (rows ?? []).findIndex((r) => r.id === selected.period_id)
     if (rows && i >= 0)
       stage = { index: i + 1, total: rows.length, name: rows[i].period_raw, next: rows[i + 1]?.period_raw ?? null }
   }
@@ -91,7 +72,7 @@ export async function loadPlayerStage(player: { id: string; trainer_id: string }
       percent: Math.round(Math.min(1, Math.max(0, daysBetween(ep.injured_on, today) / span)) * 100),
     }
   }
-  return {
+  const status: PlayerStage = {
     today,
     episode: ep ? { label: ep.label, week: weekSince(ep.injured_on, today) } : null,
     ret,
@@ -107,4 +88,5 @@ export async function loadPlayerStage(player: { id: string; trainer_id: string }
       comment: cond?.comment ?? null,
     },
   }
+  return [day, status] as const
 }

@@ -1,19 +1,19 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { requireTrainer } from '@/lib/auth'
-import { confirmDigest, ConfirmError, type DraftAnswer } from '@/lib/confirm'
+import { confirmDigest, ConfirmError, type DraftAnswer, type DigestPlan } from '@/lib/confirm'
 import { reprocessMemo } from '@/lib/memo'
 
-export async function confirmAction(answers: Record<string, DraftAnswer>) {
+export async function confirmAction(answers: Record<string, DraftAnswer>, reviewed: DigestPlan | null) {
   const trainer = await requireTrainer()
   try {
-    const r = await confirmDigest(trainer, answers)
-    revalidatePath('/digest')
+    const r = await confirmDigest(trainer, answers, reviewed)
+    if (reviewed) revalidatePath('/digest')
     return { ok: true as const, ...r }
   } catch (e) {
     if (e instanceof ConfirmError) return { ok: false as const, message: e.message }
     console.error(e)
-    return { ok: false as const, message: '記録できませんでした。もう一度お試しください。' }
+    return { ok: false as const, message: '処理結果を確認できません。下書きを更新して確認してください。' }
   }
 }
 

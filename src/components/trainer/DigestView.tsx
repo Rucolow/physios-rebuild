@@ -9,9 +9,13 @@ import { Num } from '@/components/ui/Num'
 import { StateWord } from '@/components/ui/StateWord'
 import { confirmAction, reprocessAction } from '@/app/(trainer)/digest/actions'
 import type { InterpretedSegment } from '@/lib/llm/interpret'
-import type { DraftAnswer } from '@/lib/confirm'
+import type { DraftAnswer, DigestPlan } from '@/lib/confirm'
 
 const ANSWERS_KEY = 'physios:digest-answers'
+function dose(raw: string | null) {
+  return raw?.replace(/^\s*・\s*/gm, '').trim()
+}
+
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`
 
 export interface DigestItem {
@@ -35,6 +39,7 @@ export interface DigestContext {
   players: { id: string; name: string }[]
   protocols: { id: string; title: string }[]
   rows: Record<string, { id: string; row_index: number; week_hint: number | null; period_raw: string }[]>
+  options?: { id: string; player: string; injured: string; protocolId: string | null; label: string; week: number; currentRowId: string | null }[]
   episodes: Record<string, { protocolId: string | null; label: string; week: number; currentRowId: string | null }>
 }
 
@@ -51,6 +56,9 @@ interface Props {
 /** 答えの初期値。AI が言葉から読んだもの（話した時期・一人に決まった選手）だけを入れる */
 function initialAnswer(it: DigestItem, ctx: DigestContext): DraftAnswer {
   const a: DraftAnswer = { action: 'confirm' }
+  const options = ctx.options?.filter(e => e.player === it.playerId) ?? []
+  if (options.length === 1 && (it.kind === 'menu_row' || it.kind === 'karte')) a.episode_id = options[0].id
+  if (options.length > 1 && it.kind === 'menu_row') return a
   if (it.kind === 'menu_row' && it.playerId && it.seg.menu_row_index != null) {
     const ep = ctx.episodes[it.playerId]
     const row = ep?.protocolId ? ctx.rows[ep.protocolId]?.find((r) => r.row_index === it.seg.menu_row_index) : undefined
@@ -73,6 +81,10 @@ function unanswered(it: DigestItem, a: DraftAnswer | undefined, ctx: DigestConte
   if (!a) return true
   if (a.action === 'reject') return false
   if (!it.playerId && !a.player_id && it.kind !== 'schedule') return true
+  if (it.kind === 'karte' || it.kind === 'menu_row') {
+    const choices = ctx.options?.filter(e => e.player === (a.player_id ?? it.playerId)) ?? []
+    if (choices.length > 1 && !choices.some(e => e.id === a.episode_id)) return true
+  }
   if (asksReturn(it, a, ctx)) return a.close_episode === undefined
   if (it.kind === 'injury') return !a.protocol_id || !a.menu_row_id
   if (it.kind === 'menu_row') return !a.menu_row_id
@@ -81,18 +93,20 @@ function unanswered(it: DigestItem, a: DraftAnswer | undefined, ctx: DigestConte
 }
 
 export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview }: Props) {
-  const router = useRouter()
   const [answers, setAnswers] = useState<Record<string, DraftAnswer>>(() =>
     Object.fromEntries(pending.map((it) => [it.id, initialAnswer(it, ctx)])),
   )
   const [review, setReview] = useState(false)
+  const [plan, setPlan] = useState<DigestPlan | null>(null)
+  const [completed, setCompleted] = useState<DigestPlan | null>(null)
+  const [planError, setPlanError] = useState('')
   const [result, setResult] = useState<string | null>(null)
   const [busy, start] = useTransition()
 
   // 画面を開いた後に入った下書きには答えがまだ無いので、初期値から始める
   const answerOf = (it: DigestItem) => answers[it.id] ?? initialAnswer(it, ctx)
   const set = (it: DigestItem, patch: Partial<DraftAnswer>) =>
-    setAnswers((prev) => ({ ...prev, [it.id]: { ...(prev[it.id] ?? initialAnswer(it, ctx)), ...patch } }))
+    setAnswers((prev) => ({ ...prev, [it.id]: { ...(prev[it.id] ?? initialAnswer(it, ctx)), ...('player_id' in patch ? { episode_id: undefined, menu_row_id: undefined, close_episode: undefined } : {}), ...patch } }))
 
   // 答えは記録するまで端末に残す（途中で画面を離れたり読み込み直したりしても消えないように）
   const restored = useRef(false)
@@ -128,6 +142,25 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
   const batch = pending.filter((it) => !unanswered(it, answerOf(it), ctx))
   const records = batch.filter((it) => answerOf(it).action !== 'reject')
   const onlyNotes = records.length > 0 && records.every((it) => it.kind === 'karte')
+  const payload = () => Object.fromEntries(batch.map(it => [it.id, answerOf(it)]))
+  function inspect() {
+    if (!ready) return jumpToOpen()
+    setPlan(null)
+    setPlanError('')
+    setReview(true)
+    if (preview) return
+    start(async () => {
+      try {
+        const r = await confirmAction(payload(), null)
+        if (r.ok) {
+          const { day, confirmed, rejected, left, menus } = r
+          setPlan({ day, confirmed, rejected, left, menus })
+        } else setPlanError(r.message)
+      } catch {
+        setPlanError('プレビューを取得できません。通信を確認して再試行してください。')
+      }
+    })
+  }
   function confirm() {
     setReview(false)
     if (ready === 0) {
@@ -140,15 +173,17 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
       return
     }
     start(async () => {
-      const r = await confirmAction(Object.fromEntries(batch.map((it) => [it.id, answerOf(it)])))
-      if (r.ok) {
-        setResult(
-          (r.confirmed || !r.rejected ? `${r.confirmed} 件を記録しました。` : `${r.rejected} 件を記録しないことにしました。`) +
-            (r.prescriptions ? `明日のメニューを ${r.prescriptions} 人分組みました。` : '') +
-            (r.left ? `残り ${r.left} 件。` : ''),
-        )
-        router.refresh()
-      } else setResult(r.message)
+      if (!plan) return
+      try {
+        const r = await confirmAction(payload(), plan)
+        if (r.ok) {
+          setCompleted(r)
+          const delivered = r.menus.filter(m => m.items.length)
+          setResult(`${r.confirmed}件を記録、${r.rejected}件を除外、${r.left}件を保留。明日の配信は${delivered.length}人です。`)
+        } else setResult(r.message)
+      } catch {
+        setResult('通信が途切れました。記録済みの内容を確認してから再試行してください。')
+      }
     })
   }
 
@@ -177,8 +212,9 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
           placement="review"
           closeLabel="編集に戻る"
           busy={busy}
+          busyLabel="配信内容を確認中です"
           footer={
-            <Button variant="primary" className="race-action" disabled={busy || !ready} onClick={confirm}>
+            <Button variant="primary" className="race-action" disabled={busy || !ready || (!preview && !plan)} onClick={confirm}>
               {onlyNotes && batch.length === records.length
                 ? `${records.length} 件をカルテに記録`
                 : `${batch.length} 件の処理を確定`}
@@ -231,10 +267,40 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
                 <p>各選手のカルテに記録します。名前と本文に誤りがあれば、戻って編集してください。</p>
               </>
             )}
+            {busy && !plan && <p role="status">明日のメニューを確認しています…</p>}
+            {planError && <p role="alert" className="text-gold-400">{planError}</p>}
+            {plan && plan.menus.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="slash">{md(plan.day)} の配信内容</h3>
+                {plan.menus.map(menu => (
+                  <details key={menu.player} className="paper">
+                    <summary className="cursor-pointer py-2">
+                      <b>{menu.name}　{menu.rest ? '休養日' : !menu.period ? '時期未確定' : menu.items.length ? menu.items.length + ' 種目' : '登録種目なし'}</b>
+                      <span className="mt-1 block text-sm text-navy-200">{menu.label}　{menu.period}（{md(menu.injured)} 受傷）</span>
+                    </summary>
+                    {menu.items.map((x,i) => (
+                      <div key={x.id} className="border-t border-layer-10 py-2 text-sm">
+                        {i+1}　{x.name}
+                        <div className="whitespace-pre-line text-navy-200">{[dose(x.sets), dose(x.reps), dose(x.load), x.rest && '休憩 ' + dose(x.rest)].filter(Boolean).join(' ・ ')}</div>
+                      </div>
+                    ))}
+                    {!menu.rest && !menu.items.length && <p>種目は配信されません。時期と処方表を確認してください。</p>}
+                  </details>
+                ))}
+              </div>
+            )}
             {!!open.length && <p>未回答の {open.length} 件は保留します。</p>}
           </div>
         </Modal>
 
+        {completed && completed.menus.length > 0 && (
+          <details className="rounded-field border border-layer-10 bg-layer-5 px-4 py-3 text-sm">
+            <summary className="cursor-pointer font-bold text-gold-400">{md(completed.day)} の配信結果</summary>
+            {completed.menus.map(m => (
+              <p key={m.player} className="mt-2 text-navy-100">{m.name}　{m.rest ? '休養日' : !m.period ? '時期未確定' : m.items.length ? m.items.length + ' 種目' : '登録種目なし'}</p>
+            ))}
+          </details>
+        )}
         {result && pending.length === 0 && (
           <p role="status" className="rounded-field border border-layer-10 bg-layer-5 px-4 py-3 text-sm text-navy-100">
             {result}
@@ -318,7 +384,7 @@ export function DigestView({ dateLabel, pending, resolved, failed, ctx, preview 
             >
               {result ?? <>{open.length ? `未回答の ${open.length} 件は保留します` : `要確認 ${needs.length} 件は回答済み`}</>}
             </button>
-            <Button variant="primary" size="md" disabled={busy} onClick={() => (ready ? setReview(true) : jumpToOpen())}>
+            <Button variant="primary" size="md" disabled={busy} onClick={inspect}>
               {busy
                 ? '記録しています'
                 : ready === 0
@@ -426,9 +492,19 @@ function Row({
 
         {!rejected && (
           <div className="mt-3 space-y-3 empty:hidden">
+            {playerId && (it.kind === 'menu_row' || it.kind === 'karte') && (ctx.options?.filter(e => e.player === playerId).length ?? 0) > 1 && (
+              <div className="space-y-2">
+                <p className="text-sm font-bold">{it.kind === 'menu_row' ? '明日配信する負傷を選択' : '記録する負傷を選択'}</p>
+                {ctx.options?.filter(e => e.player === playerId).map(e => (
+                  <Choice key={e.id} selected={a.episode_id === e.id} onClick={() => onChange({ episode_id: e.id, menu_row_id: undefined, close_episode: undefined })}>
+                    {e.label}（{md(e.injured)} 受傷）
+                  </Choice>
+                ))}
+              </div>
+            )}
             {returnable && playerId && (
               <div className="space-y-2">
-                <p className="text-2xs font-medium text-navy-300">復帰にしますか（{ctx.episodes[playerId].label}）</p>
+                <p className="text-2xs font-medium text-navy-300">復帰にしますか（{ctx.options?.find(e => e.id === a.episode_id)?.label ?? ctx.episodes[playerId].label}）</p>
                 <div className="flex flex-wrap gap-2">
                   <Choice selected={a.close_episode === true} onClick={() => onChange({ close_episode: true })}>
                     復帰にする
@@ -598,7 +674,9 @@ function RowChoice({
   ctx: DigestContext
   onChange: (p: Partial<DraftAnswer>) => void
 }) {
-  const ep = ctx.episodes[playerId]
+  const choices = ctx.options?.filter(e => e.player === playerId) ?? []
+  const ep = choices.length > 1 ? choices.find(e => e.id === a.episode_id) : ctx.episodes[playerId]
+  if (!ep && choices.length > 1) return null
   if (!ep?.protocolId)
     return <p className="text-sm text-navy-400">この選手には進行中の怪我がありません。記録しないを選んでください。</p>
   return (

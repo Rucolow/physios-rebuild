@@ -1,8 +1,7 @@
 import 'server-only'
 import { adminDb } from '@/lib/supabase/server'
-import { addDays, localDate, weekSince } from '@/lib/date'
-import { prescribe } from '@/lib/prescribe'
-import { dayFocusLabel } from '@/lib/dayFocus'
+import { weekSince } from '@/lib/date'
+import type { Delivery } from '@/lib/prescribe'
 
 export interface PlayerDayItem {
   id: string
@@ -25,6 +24,7 @@ export interface PlayerDayItem {
 }
 
 export interface PlayerDay {
+  starts?: string | null
   menu: string | null
   date: string
   today: string
@@ -68,45 +68,24 @@ export function toItems(raw: unknown): PlayerDayItem[] {
     }))
 }
 
-/**
- * 選手の画面の一日分。見られるのは明日まで（明日のメニューは前夜の確定で決まる）。
- * まだ組まれていない今日・明日のメニューはここで組む（確定済みの時期から決まるので結果は同じ）。
- */
-export async function loadPlayerDay(player: { id: string; trainer_id: string }, requested: string | null): Promise<PlayerDay> {
-  const db = adminDb()
-  const { data: trainer } = await db.from('trainer').select('time_zone').eq('id', player.trainer_id).single()
-  const today = localDate(trainer?.time_zone ?? 'Europe/Berlin')
-  const tomorrow = addDays(today, 1)
-  const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= tomorrow ? requested : today
-
-  const { data: ep } = await db
-    .from('injury_episode')
-    .select('id, label, injured_on, protocol_id')
-    .eq('player_id', player.id)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  if (!ep) return { menu: null, date, today, canMoveForward: date < tomorrow, episode: null, rest: false, focus: null, items: null }
-
-  if (date >= today) await prescribe(ep.id, date)
-  const { data: rx } = await db
-    .from('prescription')
-    .select(`id, is_rest_day, day_group, row:menu_row_id(period_raw), ${ITEMS_SELECT}`)
-    .eq('injury_episode_id', ep.id)
-    .eq('target_on', date)
-    .maybeSingle()
-
+export async function loadPlayerDay(selected: Delivery, today: string): Promise<PlayerDay> {
+  const { data: rx } = selected.menu
+    ? await adminDb().from('prescription')
+        .select(`id, is_rest_day, row:menu_row_id(period_raw), ${ITEMS_SELECT}`)
+        .eq('id', selected.menu).eq('player_id', selected.player_id).single().throwOnError()
+    : { data: null }
   const period = (rx?.row as unknown as { period_raw: string } | null)?.period_raw ?? null
-  const items = rx ? toItems(rx.items) : null
   return {
     menu: rx?.id ?? null,
-    date,
+    starts: selected.starts,
+    date: today,
     today,
-    canMoveForward: date < tomorrow,
-    episode: { label: ep.label, week: weekSince(ep.injured_on, date), period },
+    canMoveForward: true,
+    episode: selected.label && selected.injured
+      ? { label: selected.label, week: weekSince(selected.injured, today), period }
+      : null,
     rest: !!rx?.is_rest_day,
-    focus: rx && !rx.is_rest_day ? await dayFocusLabel(ep.protocol_id, rx.day_group) : null,
-    items,
+    focus: selected.focus,
+    items: rx ? toItems(rx.items) : null,
   }
 }

@@ -91,6 +91,11 @@ export default async function DigestPage() {
     players: (players ?? []).map((p) => ({ id: p.id, name: names.get(p.id)! })),
     protocols: protocols ?? [],
     rows,
+    options: episodes.map(e => ({
+      id: e.id, player: e.player_id, injured: e.injured_on,
+      protocolId: e.protocol_id, label: e.label, week: weekSince(e.injured_on, today),
+      currentRowId: e.position?.menu_row_id ?? null,
+    })),
     episodes: Object.fromEntries(
       episodes.map((e) => [
         e.player_id,

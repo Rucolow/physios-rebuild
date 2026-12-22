@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { adminDb, authClient } from '@/lib/supabase/server'
 
@@ -9,7 +10,7 @@ export interface Trainer {
 }
 
 /** ログイン中のトレーナー。いなければ null */
-export async function currentTrainer(): Promise<Trainer | null> {
+export const currentTrainer = cache(async function currentTrainer(): Promise<Trainer | null> {
   const sb = await authClient()
   const { data } = await sb.auth.getUser()
   if (!data.user) return null
@@ -19,7 +20,7 @@ export async function currentTrainer(): Promise<Trainer | null> {
     .eq('auth_user_id', data.user.id)
     .maybeSingle()
   return t
-}
+})
 
 export async function requireTrainer(): Promise<Trainer> {
   const t = await currentTrainer()

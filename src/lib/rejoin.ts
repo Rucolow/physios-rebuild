@@ -51,7 +51,7 @@ export async function loadRejoin(playerIds: string[], today: string): Promise<Ma
       .select('injury_episode_id, anchor_on, set_at, row:menu_row_id(week_hint)')
       .in('injury_episode_id', epIds)
       .lte('anchor_on', today)
-      .order('set_at', { ascending: false }),
+      .order('anchor_on', { ascending: false }).order('set_at', { ascending: false }).order('id', { ascending: false }),
     // 0004 の適用前は表が無い
     db.from('protocol_team_unlock').select('protocol_id, unlock_week, condition_raw, step:team_step_id(name, sort_order)').in('protocol_id', protoIds),
   ])

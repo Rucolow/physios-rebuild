@@ -17,7 +17,9 @@ export async function middleware(request: NextRequest) {
       },
     },
   })
-  await sb.auth.getUser()
+  // Refresh expiring cookies only. Never use cookie claims for authorization:
+  // currentTrainer verifies the user on the server for every protected request.
+  await sb.auth.getSession()
   return response
 }
 
