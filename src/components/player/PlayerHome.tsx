@@ -189,23 +189,27 @@ export function PlayerHome({
         </aside>
       )}
       {offline && <p role="alert">最新の状態を確認できません。通信環境を確認してください。</p>}
-      <div hidden={page !== 'report'}>
-        <div className="backbar">
-          <button aria-label="戻る" onClick={() => go('home')}>
-            <ArrowLeft />
-          </button>
-          今日の体調
+      {/* Keep editable controls out of the initial HTML. Browser input helpers can
+          modify them before hydration. The draft lives in useReport across views. */}
+      {page === 'report' && (
+        <div>
+          <div className="backbar">
+            <button aria-label="戻る" onClick={() => go('home')}>
+              <ArrowLeft />
+            </button>
+            今日の体調
+          </div>
+          <Report
+            day={day}
+            guidance={stage.guidance}
+            form={form}
+            onStop={(id) => {
+              setStopped((prev) => [...prev, id])
+              setItems((prev) => prev.map((i) => (i.id === id ? { ...i, done: false, saveFailed: false } : i)))
+            }}
+          />
         </div>
-        <Report
-          day={day}
-          guidance={stage.guidance}
-          form={form}
-          onStop={(id) => {
-            setStopped((prev) => [...prev, id])
-            setItems((prev) => prev.map((i) => (i.id === id ? { ...i, done: false, saveFailed: false } : i)))
-          }}
-        />
-      </div>
+      )}
       {page === 'finish' && (
         <section className="finish">
           <div className="stadium">

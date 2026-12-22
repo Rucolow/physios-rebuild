@@ -41,8 +41,15 @@ export async function loadRejoin(playerIds: string[], today: string): Promise<Ma
     .select('id, player_id, label, injured_on, protocol_id')
     .in('player_id', ids)
     .eq('status', 'active')
-  const out = new Map<string, Rejoin>()
-  if (!eps?.length) return out
+  return rejoinForEpisodes(eps ?? [], today)
+}
+
+export async function rejoinForEpisodes(
+  eps: { id: string; player_id: string; label: string; injured_on: string; protocol_id: string | null }[],
+  today: string,
+) {
+  if (!eps.length) return new Map<string, Rejoin>()
+  const db = adminDb()
   const epIds = eps.map((e) => e.id)
   const protoIds = [...new Set(eps.map((e) => e.protocol_id).filter((x): x is string => !!x))].concat(['00000000-0000-0000-0000-000000000000'])
   const [{ data: pos }, unlocks] = await Promise.all([
@@ -60,12 +67,21 @@ export async function loadRejoin(playerIds: string[], today: string): Promise<Ma
     if (hint.has(p.injury_episode_id)) continue
     hint.set(p.injury_episode_id, (p.row as unknown as { week_hint: number | null } | null)?.week_hint ?? null)
   }
+  return calculateRejoin(eps.map(e => ({ ...e, hint: hint.get(e.id) ?? null })), unlocks.data ?? [], today)
+}
+
+export function calculateRejoin(
+  eps: { id: string; player_id: string; label: string; injured_on: string; protocol_id: string | null; hint: number | null }[],
+  unlocks: { protocol_id: string; unlock_week: number | null; condition_raw: string | null; step: unknown }[],
+  today: string,
+) {
+  const out = new Map<string, Rejoin>()
   for (const e of eps) {
     const sinceInjury = weekSince(e.injured_on, today)
-    const week = hint.get(e.id) ?? sinceInjury
+    const week = e.hint ?? sinceInjury
     // 今の週の初日（受傷日から 7 日ごと）
     const weekStart = addDays(today, -(daysBetween(e.injured_on, today) % 7))
-    const steps: RejoinStep[] = (unlocks.data ?? [])
+    const steps: RejoinStep[] = unlocks
       .filter((u) => u.protocol_id === e.protocol_id)
       .map((u) => {
         const step = u.step as unknown as { name: string; sort_order: number }
