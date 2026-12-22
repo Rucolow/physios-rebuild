@@ -4,7 +4,7 @@ import { adminDb } from '@/lib/supabase/server'
 import { addDays, daysBetween, eventTime, jaDate, localDate, weekSince } from '@/lib/date'
 import { personName } from '@/lib/format/name'
 import { activeEpisodes } from '@/lib/roster'
-import { prescribe } from '@/lib/prescribe'
+import { ensureDays } from '@/lib/prescribe'
 import type { Trainer } from '@/lib/auth'
 import type { Signal } from '@/lib/design/signal'
 
@@ -54,7 +54,7 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
   const yesterday = addDays(today, -1)
   const eps = await activeEpisodes(trainer.id)
   // 今日のメニューがまだ無ければ組む（確定した時期から決まるので、いつ組んでも同じ）
-  for (const e of eps) if (e.position) await prescribe(e.id, today)
+  const selected = await ensureDays(trainer.id, [...new Set(eps.map(e => e.player_id))], [today])
 
   const { data: players } = await db
     .from('player')
@@ -90,7 +90,7 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
       .order('starts_at'),
     db
       .from('prescription')
-      .select('player_id, target_on, is_rest_day, items:prescription_item(done_at)')
+      .select('id, player_id, target_on, is_rest_day, items:prescription_item(done_at)')
       .in('player_id', ids)
       .in('target_on', [today, yesterday]),
     db
@@ -208,9 +208,9 @@ export async function loadDashboard(trainer: Trainer): Promise<DashboardData> {
       week: weekSince(w.added_at.slice(0, 10), today),
     }))
 
-  const delivered = (rx ?? []).filter((r) => r.target_on === today && !r.is_rest_day).length
+  const delivered = (rx ?? []).filter((r) => r.target_on === today && !r.is_rest_day && r.items.length > 0 && selected.some(s => s.menu === r.id)).length
   const menuGaps = eps
-    .filter((e) => !e.position)
+    .filter((e) => selected.some(s => s.episode === e.id && (!s.menu || rx?.some(r => r.id === s.menu && !r.is_rest_day && !r.items.length))))
     .map((e) => ({
       playerId: e.player_id,
       playerName: nameOf.get(e.player_id) ?? '',

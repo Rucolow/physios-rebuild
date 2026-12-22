@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 import { playerByToken } from '@/lib/auth'
-import { loadPlayerDay } from '@/lib/playerDay'
-import { loadPlayerStage } from '@/lib/playerApp'
+import { loadPlayerHome } from '@/lib/playerApp'
 import { PlayerHome } from '@/components/player/PlayerHome'
 
 export const dynamic = 'force-dynamic'
@@ -11,6 +10,6 @@ export default async function PlayerPage({ params }: { params: Promise<{ token: 
   const { token } = await params
   const player = await playerByToken(token)
   if (!player) notFound()
-  const [day, stage] = await Promise.all([loadPlayerDay(player, null), loadPlayerStage(player)])
+  const [day, stage] = await loadPlayerHome(player)
   return <PlayerHome token={token} name={[player.family_name, player.given_name].join(' ')} day={day} stage={stage} />
 }

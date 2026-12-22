@@ -289,7 +289,11 @@ export function PlayerHome({
               {day.rest
                 ? '今日のメニューはありません。'
                 : stage.episode
-                  ? '今日のメニューはまだありません。'
+                  ? day.menu
+                    ? '今の時期に登録された種目はありません。'
+                    : day.starts && day.starts > day.today
+                      ? `${Number(day.starts.slice(5, 7))}月${Number(day.starts.slice(8))}日から開始予定です。`
+                      : '担当者が時期を確定すると、ここに表示されます。'
                   : 'いま進めているリハビリはありません。'}
               <span className="mt-2 block">予定と違う場合は担当者にご確認ください。</span>
             </p>

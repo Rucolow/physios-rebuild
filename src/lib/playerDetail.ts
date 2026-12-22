@@ -3,8 +3,7 @@ import { adminDb } from '@/lib/supabase/server'
 import { addDays, daysBetween, localDate, weekSince } from '@/lib/date'
 import { pastEpisodes } from '@/lib/episode'
 import { personName } from '@/lib/format/name'
-import { prescribe } from '@/lib/prescribe'
-import { dayFocusLabel } from '@/lib/dayFocus'
+import { ensureDays } from '@/lib/prescribe'
 import { TRAINER_ITEMS_SELECT, toItems, type PlayerDayItem } from '@/lib/playerDay'
 import { playerStates } from '@/lib/team'
 import type { Trainer } from '@/lib/auth'
@@ -66,6 +65,7 @@ export async function loadPlayerHead(trainer: Trainer, id: string) {
   const s = st.status.get(p.id)
   const active = (eps ?? []).filter((e) => e.status === 'active')
   return {
+    trainerId: trainer.id,
     id: p.id,
     name: personName(p.family_name, p.given_name),
     familyName: p.family_name,
@@ -92,26 +92,26 @@ export async function loadWeek(head: PlayerHead): Promise<{ from: string; to: st
   const dow = new Date(`${head.today}T00:00:00Z`).getUTCDay()
   const from = addDays(head.today, -((dow + 6) % 7))
   const to = addDays(head.today, 1)
-  for (const e of head.active) for (const d of [head.today, to]) await prescribe(e.id, d)
+  const selected = await ensureDays(head.trainerId, [head.id], [head.today, to])
   const ids = head.active.map((e) => e.id).concat(['00000000-0000-0000-0000-000000000000'])
   const { data: rx } = await db
     .from('prescription')
-    .select(`injury_episode_id, target_on, day_group, is_rest_day, row:menu_row_id(period_raw), ${TRAINER_ITEMS_SELECT}`)
+    .select(`id, injury_episode_id, target_on, day_group, is_rest_day, row:menu_row_id(period_raw), ${TRAINER_ITEMS_SELECT}`)
     .in('injury_episode_id', ids)
     .gte('target_on', from)
     .lte('target_on', to)
-    .order('target_on')
+    .order('target_on').throwOnError()
   const label = new Map(head.active.map((e) => [e.id, e.label]))
-  const proto = new Map(head.active.map((e) => [e.id, e.protocolId]))
-  const days = await Promise.all((rx ?? []).map(async (r) => ({
+  const visible = (rx ?? []).filter(r => r.target_on < head.today || selected.some(s => s.menu === r.id))
+  const days = visible.map((r) => ({
     date: r.target_on,
     episodeLabel: label.get(r.injury_episode_id) ?? '',
     period: (r.row as unknown as { period_raw: string } | null)?.period_raw ?? null,
     dayGroup: (r.day_group as 'A' | 'B' | null) ?? null,
     rest: r.is_rest_day,
-    focus: r.target_on === head.today && !r.is_rest_day ? await dayFocusLabel(proto.get(r.injury_episode_id) ?? null, r.day_group) : null,
+    focus: selected.find(s => s.menu === r.id)?.focus ?? null,
     items: toItems(r.items),
-  })))
+  }))
   return { from, to, days }
 }
 

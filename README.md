@@ -45,3 +45,9 @@ npm run build
 ## 選手報告の履歴
 
 選手画面の新版を公開する前に `supabase/migrations/0012_field_reports.sql` を一度適用します。日別の condition_report を維持し、時刻別の player_report_event と同じトランザクションで保存します。移行前の日別の値は次の更新時に前回の記録として残します。既存の日別データに過去の変更履歴を補完することはできません。運用手順は docs/first-day.md を参照してください。
+
+## リハビリ配信
+
+事前に 0013_rehab.sql を適用する。アプリの実行先はDBと同じフランクフルト。日付は各担当者の時間帯で決める。選手とトレーナーと実施記録は rehab_target を共有し、適用日を迎えた時期のうち開始日・設定日時が新しいものを使う。過去の処方と実施済みの種目は保持する。
+
+rehab_pick は generation/fill.ts の規則をSQLで計算する。規則を変更する際は双方を照合する。rehab_digest は確認時にロールバックし、確定時に同じ計算を行い、プレビューと差があれば保存しない。DB側の回帰テストは移行済みの使い捨てDBで supabase/tests/rehab.sql を実行する。

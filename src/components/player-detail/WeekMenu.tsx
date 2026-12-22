@@ -59,7 +59,7 @@ function Body({ rows, many }: { rows: WeekDay[]; many: boolean }) {
   return <div className="space-y-4 px-4 py-4">
     {rows.map((r, i) => <div key={i} className="space-y-3">
       {(many || r.period) && <p className="text-2xs text-navy-400">{[many ? r.episodeLabel : null, r.period].filter(Boolean).join(' ・ ')}</p>}
-      {r.rest ? <p className="text-sm text-navy-300">休みの日です。</p> : <DayMenu items={r.items} />}
+      {r.rest ? <p className="text-sm text-navy-300">休みの日です。</p> : r.items.length ? <DayMenu items={r.items} /> : <p className="text-sm text-gold-400">処方表のこの時期には種目がありません。時期と内容を確認してください。</p>}
     </div>)}
   </div>
 }

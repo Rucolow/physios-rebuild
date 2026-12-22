@@ -32,7 +32,7 @@ export async function activeEpisodes(trainerId: string): Promise<EpisodeState[]>
         .from('menu_position')
         .select('id, injury_episode_id, menu_row_id, anchor_on, set_at, row:menu_row_id(row_index, period_raw)')
         .in('injury_episode_id', ids)
-        .order('set_at', { ascending: false })
+        .order('anchor_on', { ascending: false }).order('set_at', { ascending: false }).order('id', { ascending: false })
     : { data: [] }
   return (eps ?? []).map((e) => {
     const p = (pos ?? []).find((x) => x.injury_episode_id === e.id)
