@@ -11,7 +11,6 @@ import {
   loadPlayerHead,
   loadPlayerTeamEvents,
   loadReport,
-  loadWeek,
   type PlayerHead,
   type ReportScale,
 } from '@/lib/playerDetail'
@@ -57,9 +56,11 @@ export default async function PlayerDetail({
   const [{ id }, { tab: tabParam, d, scale }] = await Promise.all([params, searchParams])
   const tab: Tab = TABS.find((t) => t.id === tabParam)?.id ?? 'training'
   const trainer = await requireTrainer()
-  const head = await loadPlayerHead(trainer, id)
+  const [head, teams] = await Promise.all([
+    loadPlayerHead(trainer, id, tab === 'training'),
+    listTeams(trainer.id),
+  ])
   if (!head) notFound()
-  const teams = await listTeams(trainer.id)
   const h = await headers()
   const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`
   const part = head.participation ? PART[head.participation] : { word: '合流の目安なし', tone: 'oa-part--unset' }
@@ -264,15 +265,15 @@ function PanelTitle({ children, action }: { children: React.ReactNode; action?: 
   )
 }
 
-async function Training({ head }: { head: PlayerHead }) {
-  if (head.active.length === 0)
+function Training({ head }: { head: PlayerHead }) {
+  const week = head.week
+  if (!week)
     return (
       <>
         <PanelTitle>週間メニュー</PanelTitle>
         <p className="text-sm text-navy-400">進行中の怪我がないので、メニューはありません。</p>
       </>
     )
-  const week = await loadWeek(head)
   return (
     <>
       <PanelTitle>週間メニュー</PanelTitle>
