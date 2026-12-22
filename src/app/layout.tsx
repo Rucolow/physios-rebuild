@@ -10,6 +10,7 @@ import './performance.css'
 
 export const metadata: Metadata = {
   title: 'PHYSIOS',
+  formatDetection: { telephone: false, email: false, address: false, date: false },
   // ホーム画面に足したときの名前とアイコン。start_url は書かない（選手は自分のリンク、トレーナーは開いていた画面から始まる）
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },

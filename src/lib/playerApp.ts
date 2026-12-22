@@ -1,9 +1,9 @@
 import 'server-only'
-import { ensureDays } from './prescribe'
-import { loadPlayerDay } from './playerDay'
+import type { Delivery } from './prescribe'
+import { playerDay } from './playerDay'
 import { adminDb } from '@/lib/supabase/server'
-import { daysBetween, localDate, weekSince } from '@/lib/date'
-import { loadRejoin } from '@/lib/rejoin'
+import { daysBetween, weekSince } from '@/lib/date'
+import { calculateRejoin } from '@/lib/rejoin'
 
 export interface PlayerStage {
   today: string
@@ -23,37 +23,27 @@ export interface PlayerStage {
   }
 }
 
-export async function loadPlayerHome(player: {
-  id: string
-  trainer_id: string
-  settings: { time_zone: string; report_guidance: string | null }
-}) {
-  const db = adminDb()
-  const settings = player.settings
-  const today = localDate(settings.time_zone)
-  const [[selected], rejoin, { data: cond, error }, events] = await Promise.all([
-    ensureDays(player.trainer_id, [player.id], [today]),
-    loadRejoin([player.id], today),
-    db
-      .from('condition_report')
-      .select('pain_score, fatigue, comment, updated_at')
-      .eq('player_id', player.id)
-      .eq('reported_on', today)
-      .maybeSingle(),
-    db
-      .from('player_report_event')
-      .select('recorded_at,reviewed_at,stopped_item')
-      .eq('player_id', player.id)
-      .eq('reported_on', today)
-      .order('recorded_at', { ascending: false }),
-  ])
-  if (error || events.error) throw new Error('本日の報告を取得できません')
+interface Snapshot {
+  name: string
+  guidance: string | null
+  selected: Delivery
+  rx: Parameters<typeof playerDay>[1]
+  rows: { id: string; period_raw: string }[]
+  cond: { updated_at: string; pain_score: number; fatigue: number; comment: string | null } | null
+  events: { reviewed_at: string | null; stopped_item: string | null }[]
+  eps: Parameters<typeof calculateRejoin>[0]
+  steps: Parameters<typeof calculateRejoin>[1]
+}
+
+// Link validity, trainer-local day, prescription and report share one transaction.
+export async function loadPlayerHome(token: string) {
+  const { data } = await adminDb().rpc('rehab_home', { p_token: token }).throwOnError()
+  if (!data) return null
+  const { name, guidance, selected, rx, rows, cond, events, eps, steps } = data as Snapshot
+  const today = selected.target_on
+  const day = playerDay(selected, rx)
+  const rejoin = calculateRejoin(eps, steps, today)
   let stage: PlayerStage['stage'] = null
-  const [day, { data: rows }] = await Promise.all([
-    loadPlayerDay(selected, today),
-    selected.proto ? db.from('protocol_menu_row').select('id, row_index, period_raw')
-      .eq('protocol_id', selected.proto).order('row_index').throwOnError() : { data: null },
-  ])
   const ep = selected.injured && selected.label ? { injured_on: selected.injured, label: selected.label } : null
   if (selected.proto) {
     const i = (rows ?? []).findIndex((r) => r.id === selected.period_id)
@@ -61,7 +51,7 @@ export async function loadPlayerHome(player: {
       stage = { index: i + 1, total: rows.length, name: rows[i].period_raw, next: rows[i + 1]?.period_raw ?? null }
   }
   let ret: PlayerStage['ret'] = null
-  const r = rejoin.get(player.id)
+  const r = rejoin.get(selected.player_id)
   if (ep && r?.fullOn) {
     const span = Math.max(1, daysBetween(ep.injured_on, r.fullOn))
     ret = {
@@ -75,15 +65,15 @@ export async function loadPlayerHome(player: {
     ret,
     participation: r ? r.status : 'full',
     stage,
-    guidance: settings.report_guidance,
-    stopped: events.data.flatMap((e) => (e.stopped_item ? [e.stopped_item] : [])),
+    guidance,
+    stopped: events.flatMap((e) => (e.stopped_item ? [e.stopped_item] : [])),
     condition: {
       revision: cond?.updated_at ?? null,
-      reviewed: events.data.length ? !!events.data[0]?.reviewed_at : null,
+      reviewed: events.length ? !!events[0]?.reviewed_at : null,
       pain: cond?.pain_score ?? null,
       fatigue: cond?.fatigue ?? null,
       comment: cond?.comment ?? null,
     },
   }
-  return [day, status] as const
+  return { name, day, stage: status }
 }

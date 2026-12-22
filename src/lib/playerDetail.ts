@@ -1,11 +1,9 @@
 import 'server-only'
 import { adminDb } from '@/lib/supabase/server'
 import { addDays, daysBetween, localDate, weekSince } from '@/lib/date'
-import { pastEpisodes } from '@/lib/episode'
+import { joinableText, rejoinForEpisodes } from '@/lib/rejoin'
 import { personName } from '@/lib/format/name'
-import { ensureDays } from '@/lib/prescribe'
-import { TRAINER_ITEMS_SELECT, toItems, type PlayerDayItem } from '@/lib/playerDay'
-import { playerStates } from '@/lib/team'
+import { toItems, type PlayerDayItem } from '@/lib/playerDay'
 import type { Trainer } from '@/lib/auth'
 
 export type Participation = 'full' | 'limited' | 'out'
@@ -50,24 +48,26 @@ export async function loadPlayerHead(trainer: Trainer, id: string, includeWeek: 
   const db = adminDb()
   const { data: p } = await db
     .from('player')
-    .select('id, family_name, given_name, aliases, team, team_id, share_token, is_fictional, episodes:injury_episode(id, label, injured_on, status, protocol_id, created_at)')
+    .select('id, family_name, given_name, aliases, team, team_id, share_token, is_fictional, watch:watch_period(released_at), episodes:injury_episode(id, label, injured_on, status, protocol_id, created_at, closed_on)')
     .eq('id', id)
     .eq('trainer_id', trainer.id)
     .eq('is_active', true)
     .maybeSingle().throwOnError()
   if (!p) return null
   const today = localDate(trainer.time_zone)
-  const current = (p.episodes ?? []).filter(e => e.status === 'active')
-    .sort((a,b) => b.created_at.localeCompare(a.created_at))
-  const active = current.map(e => ({ id: e.id, label: e.label, injuredOn: e.injured_on, week: weekSince(e.injured_on, today), protocolId: e.protocol_id }))
+  const past = p.episodes.filter(e => e.status === 'closed')
+    .sort((a,b) => b.injured_on.localeCompare(a.injured_on))
+    .map(e => ({ id: e.id, label: e.label, injuredOn: e.injured_on, closedOn: e.closed_on }))
+  const current = p.episodes.filter(e => e.status === 'active')
+  const active = [...current].sort((a,b) => b.created_at.localeCompare(a.created_at))
+    .map(e => ({ id: e.id, label: e.label, injuredOn: e.injured_on, week: weekSince(e.injured_on, today), protocolId: e.protocol_id }))
   // Only start these reads after membership has been checked. Never warm
   // another athlete's menu or cache completed sets between requests.
-  const [st, past, week] = await Promise.all([
-    playerStates([p.id], today),
-    pastEpisodes(db, p.id),
+  const [rejoin, week] = await Promise.all([
+    rejoinForEpisodes(current.map(e => ({ ...e, player_id: p.id })), today),
     includeWeek && active.length ? loadWeek({ id: p.id, trainerId: trainer.id, today, active }) : null,
   ])
-  const s = st.status.get(p.id)
+  const s = rejoin.get(p.id)
   return {
     week,
     id: p.id,
@@ -82,10 +82,10 @@ export async function loadPlayerHead(trainer: Trainer, id: string, includeWeek: 
     fictional: p.is_fictional,
     today,
     active,
-    participation: (s?.status as Participation | undefined) ?? null,
-    restriction: s?.restriction ?? null,
-    expectedReturn: s?.expected_return ?? null,
-    watching: st.watching.has(p.id),
+    participation: s ? s.status : 'full' as const,
+    restriction: s ? joinableText(s) : null,
+    expectedReturn: s?.fullOn ?? null,
+    watching: p.watch.some(w => w.released_at === null),
   }
 }
 export type PlayerHead = NonNullable<Awaited<ReturnType<typeof loadPlayerHead>>>
@@ -101,24 +101,22 @@ async function loadWeek(head: {
   const dow = new Date(`${head.today}T00:00:00Z`).getUTCDay()
   const from = addDays(head.today, -((dow + 6) % 7))
   const to = addDays(head.today, 1)
-  const selected = await ensureDays(head.trainerId, [head.id], [head.today, to])
-  const ids = head.active.map((e) => e.id).concat(['00000000-0000-0000-0000-000000000000'])
-  const { data: rx } = await db
-    .from('prescription')
-    .select(`id, injury_episode_id, target_on, day_group, is_rest_day, row:menu_row_id(period_raw), ${TRAINER_ITEMS_SELECT}`)
-    .in('injury_episode_id', ids)
-    .gte('target_on', from)
-    .lte('target_on', to)
-    .order('target_on').throwOnError()
+  const { data } = await db.rpc('rehab_week', {
+    p_trainer: head.trainerId, p_player: head.id, p_today: head.today,
+  }).throwOnError()
+  if (!data) throw new Error('週間メニューを取得できません')
   const label = new Map(head.active.map((e) => [e.id, e.label]))
-  const visible = (rx ?? []).filter(r => r.target_on < head.today || selected.some(s => s.menu === r.id))
+  const visible = data as {
+    target_on: string; injury_episode_id: string; period: string | null; day_group: WeekDay['dayGroup']
+    is_rest_day: boolean; focus: string | null; items: unknown[]
+  }[]
   const days = visible.map((r) => ({
     date: r.target_on,
     episodeLabel: label.get(r.injury_episode_id) ?? '',
-    period: (r.row as unknown as { period_raw: string } | null)?.period_raw ?? null,
+    period: r.period,
     dayGroup: (r.day_group as 'A' | 'B' | null) ?? null,
     rest: r.is_rest_day,
-    focus: selected.find(s => s.menu === r.id)?.focus ?? null,
+    focus: r.focus,
     items: toItems(r.items),
   }))
   return { from, to, days }

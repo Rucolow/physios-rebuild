@@ -1,5 +1,4 @@
 import 'server-only'
-import { adminDb } from '@/lib/supabase/server'
 import { weekSince } from '@/lib/date'
 import type { Delivery } from '@/lib/prescribe'
 
@@ -37,13 +36,6 @@ export interface PlayerDay {
 }
 
 
-export const ITEMS_SELECT =
-  'items:prescription_item(id, column_label, category_label, sort_order, done_at, exercise:exercise_id(name, start_position, movement, focus_points, default_sets_raw, default_reps_raw, default_rest_raw, default_load_raw, video_url))'
-
-/** トレーナーの画面用。選手の画面と同じ列に trainer_note を足す */
-export const TRAINER_ITEMS_SELECT =
-  'items:prescription_item(id, column_label, category_label, sort_order, done_at, exercise:exercise_id(name, start_position, movement, focus_points, default_sets_raw, default_reps_raw, default_rest_raw, default_load_raw, video_url, trainer_note))'
-
 type Ex = { name: string; start_position: string | null; movement: string | null; focus_points: unknown; default_sets_raw: string | null; default_reps_raw: string | null; default_rest_raw: string | null; default_load_raw: string | null; video_url: string | null; trainer_note?: string | null }
 
 /** 処方の種目を、画面に出す形にする */
@@ -68,13 +60,11 @@ export function toItems(raw: unknown): PlayerDayItem[] {
     }))
 }
 
-export async function loadPlayerDay(selected: Delivery, today: string): Promise<PlayerDay> {
-  const { data: rx } = selected.menu
-    ? await adminDb().from('prescription')
-        .select(`id, is_rest_day, row:menu_row_id(period_raw), ${ITEMS_SELECT}`)
-        .eq('id', selected.menu).eq('player_id', selected.player_id).single().throwOnError()
-    : { data: null }
-  const period = (rx?.row as unknown as { period_raw: string } | null)?.period_raw ?? null
+export function playerDay(selected: Delivery, rx: {
+  id: string; is_rest_day: boolean; items: unknown[]; period: string | null
+} | null): PlayerDay {
+  const today = selected.target_on
+  const period = rx?.period ?? null
   return {
     menu: rx?.id ?? null,
     starts: selected.starts,
