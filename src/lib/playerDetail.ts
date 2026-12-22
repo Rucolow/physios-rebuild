@@ -46,26 +46,30 @@ export async function loadKarteFields(playerId: string): Promise<string[]> {
   return f.length ? f : KARTE_DEFAULT.map(([l]) => l)
 }
 
-export async function loadPlayerHead(trainer: Trainer, id: string) {
+export async function loadPlayerHead(trainer: Trainer, id: string, includeWeek: boolean) {
   const db = adminDb()
   const { data: p } = await db
     .from('player')
-    .select('id, family_name, given_name, aliases, team, team_id, share_token, is_fictional')
+    .select('id, family_name, given_name, aliases, team, team_id, share_token, is_fictional, episodes:injury_episode(id, label, injured_on, status, protocol_id, created_at)')
     .eq('id', id)
     .eq('trainer_id', trainer.id)
     .eq('is_active', true)
-    .maybeSingle()
+    .maybeSingle().throwOnError()
   if (!p) return null
   const today = localDate(trainer.time_zone)
-  const [{ data: eps }, st, past] = await Promise.all([
-    db.from('injury_episode').select('id, label, injured_on, status, protocol_id').eq('player_id', p.id).order('created_at', { ascending: false }),
-    playerStates([p.id]),
+  const current = (p.episodes ?? []).filter(e => e.status === 'active')
+    .sort((a,b) => b.created_at.localeCompare(a.created_at))
+  const active = current.map(e => ({ id: e.id, label: e.label, injuredOn: e.injured_on, week: weekSince(e.injured_on, today), protocolId: e.protocol_id }))
+  // Only start these reads after membership has been checked. Never warm
+  // another athlete's menu or cache completed sets between requests.
+  const [st, past, week] = await Promise.all([
+    playerStates([p.id], today),
     pastEpisodes(db, p.id),
+    includeWeek && active.length ? loadWeek({ id: p.id, trainerId: trainer.id, today, active }) : null,
   ])
   const s = st.status.get(p.id)
-  const active = (eps ?? []).filter((e) => e.status === 'active')
   return {
-    trainerId: trainer.id,
+    week,
     id: p.id,
     name: personName(p.family_name, p.given_name),
     familyName: p.family_name,
@@ -77,7 +81,7 @@ export async function loadPlayerHead(trainer: Trainer, id: string) {
     token: p.share_token,
     fictional: p.is_fictional,
     today,
-    active: active.map((e) => ({ id: e.id, label: e.label, injuredOn: e.injured_on, week: weekSince(e.injured_on, today), protocolId: e.protocol_id })),
+    active,
     participation: (s?.status as Participation | undefined) ?? null,
     restriction: s?.restriction ?? null,
     expectedReturn: s?.expected_return ?? null,
@@ -87,7 +91,12 @@ export async function loadPlayerHead(trainer: Trainer, id: string) {
 export type PlayerHead = NonNullable<Awaited<ReturnType<typeof loadPlayerHead>>>
 
 /** 今週の月曜から明日まで。今日と明日のまだ組まれていないメニューはここで組む */
-export async function loadWeek(head: PlayerHead): Promise<{ from: string; to: string; days: WeekDay[] }> {
+async function loadWeek(head: {
+  trainerId: string
+  id: string
+  today: string
+  active: { id: string; label: string }[]
+}): Promise<{ from: string; to: string; days: WeekDay[] }> {
   const db = adminDb()
   const dow = new Date(`${head.today}T00:00:00Z`).getUTCDay()
   const from = addDays(head.today, -((dow + 6) % 7))

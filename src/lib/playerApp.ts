@@ -23,16 +23,13 @@ export interface PlayerStage {
   }
 }
 
-async function tzOf(trainerId: string) {
-  const { data } = await adminDb().from('trainer').select('time_zone,report_guidance').eq('id', trainerId).single()
-  if (!data) throw new Error('設定を取得できません')
-  return data
-}
-
-/** ホームの上半分: 復帰までの輪・段階（表1の時期）・今日の調子 */
-export async function loadPlayerHome(player: { id: string; trainer_id: string }) {
+export async function loadPlayerHome(player: {
+  id: string
+  trainer_id: string
+  settings: { time_zone: string; report_guidance: string | null }
+}) {
   const db = adminDb()
-  const settings = await tzOf(player.trainer_id)
+  const settings = player.settings
   const today = localDate(settings.time_zone)
   const [[selected], rejoin, { data: cond, error }, events] = await Promise.all([
     ensureDays(player.trainer_id, [player.id], [today]),

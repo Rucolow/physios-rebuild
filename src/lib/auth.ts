@@ -43,9 +43,11 @@ export async function assertOwnPlayer(trainerId: string, playerId: string) {
 export async function playerByToken(token: string) {
   const { data } = await adminDb()
     .from('player')
-    .select('id, trainer_id, family_name, given_name, team, is_active')
+    .select('id, trainer_id, family_name, given_name, team, is_active, settings:trainer_id(time_zone,report_guidance)')
     .eq('share_token', token)
     .eq('is_active', true)
     .maybeSingle()
-  return data
+  if (!data) return null
+  const { settings, ...player } = data
+  return { ...player, settings: settings as unknown as { time_zone: string; report_guidance: string | null } }
 }

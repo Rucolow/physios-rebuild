@@ -31,7 +31,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
       .eq('status', 'active')
       .eq('player.trainer_id', trainer.id),
   ])
-  const st = await playerStates((players ?? []).map((p) => p.id))
+  const st = await playerStates((players ?? []).map((p) => p.id), today)
   const rows: (Row & { teamId: string | null })[] = (players ?? []).map((p) => {
     const s = st.status.get(p.id)
     const mine = (eps ?? []).filter((e) => e.player_id === p.id)
