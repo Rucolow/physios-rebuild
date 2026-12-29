@@ -1217,3 +1217,25 @@ nav:has(.recording) a {
   .exercise .move-body:has(video) > :not(video) { grid-column: 2; }
   .exercise .move-body:has(video) .exercise-name { padding-top: 54px; }
 }
+
+/* Preserve the text column across all themes, including on bright pitches. */
+.runner.daily-photo {
+  background-image:
+    linear-gradient(90deg, var(--ink) 0, color-mix(in srgb, var(--ink) 93%, transparent) 100px,
+      color-mix(in srgb, var(--ink) 79%, transparent) 179px, transparent min(91%, 320px)),
+    linear-gradient(var(--ink), transparent 20%, transparent 62%, var(--ink) 98%),
+    var(--daily-photo);
+}
+@media (min-width: 460px) {
+  .runner.daily-photo {
+    background-image:
+      linear-gradient(90deg, var(--ink), color-mix(in srgb, var(--ink) 90%, transparent) 195px, transparent 76%),
+      linear-gradient(var(--ink), transparent 20%, transparent 62%, var(--ink) 98%),
+      var(--daily-photo);
+  }
+}
+.runner.daily-photo strong:not(:empty) {
+  width: fit-content;
+  padding-inline: 4px;
+  background: color-mix(in srgb, var(--ink) 85%, transparent);
+}

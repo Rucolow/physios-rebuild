@@ -1,4 +1,7 @@
 'use client'
+import { dailyHero } from '@/lib/dailyHero'
+import photos from '@/lib/dailyPhotos.json'
+import type { CSSProperties } from 'react'
 import { ThemePicker } from '@/components/ui/Theme'
 import { useState, useEffect, useRef } from 'react'
 import { Report } from './Report'
@@ -34,6 +37,7 @@ export function PlayerHome({
   day: PlayerDay
   stage: PlayerStage
 }) {
+  const photo = dailyHero(day.today, photos)
   const [items, setItems] = useState(day.items ?? [])
   const [page, setPage] = useState<'home' | 'finish' | 'report'>('home')
   const form = useReport(token, day, stage.condition)
@@ -243,7 +247,10 @@ export function PlayerHome({
             <span className="min-w-0 truncate">{name}</span>
             <ThemePicker />
           </header>
-          <div className="runner">
+          <div
+            className={photo ? 'runner daily-photo' : 'runner'}
+            style={photo ? ({ '--daily-photo': `url("${photo}")` } as CSSProperties) : undefined}
+          >
             <DateStamp date={day.date} />
             <h1>{day.rest ? '休みの日' : '今日のメニュー'}</h1>
             {!day.rest && items.length > 0 && (
