@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/components/ui/Theme'
 import '@/styles/trainer-font.css'
 import { localDate } from '@/lib/date'
 import { requireTrainer } from '@/lib/auth'
@@ -18,12 +19,14 @@ function initialsOf(name: string) {
 export default async function TrainerLayout({ children }: { children: React.ReactNode }) {
   const trainer = await requireTrainer()
   return (
-    <RecorderProvider key={trainer.id} owner={trainer.id}>
-      <div className="min-h-screen shell-bg font-sans text-navy-100 md:pl-rail">
-        <TrainerHeader trainerName={trainer.name} initials={initialsOf(trainer.name)} />
-        <div className="pb-nav md:pb-0">{children}</div>
-        <TrainerNav date={localDate(trainer.time_zone)}/>
-      </div>
-    </RecorderProvider>
+    <ThemeProvider key={trainer.id} owner={`trainer:${trainer.id}`}>
+      <RecorderProvider owner={trainer.id}>
+        <div className="min-h-screen shell-bg font-sans text-navy-100 md:pl-rail">
+          <TrainerHeader trainerName={trainer.name} initials={initialsOf(trainer.name)} />
+          <div className="pb-nav md:pb-0">{children}</div>
+          <TrainerNav date={localDate(trainer.time_zone)}/>
+        </div>
+      </RecorderProvider>
+    </ThemeProvider>
   )
 }

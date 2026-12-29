@@ -18,7 +18,7 @@
   display: block;
   width: 124px;
   flex: none;
-  color: #f3f5f7;
+  color: var(--theme-fg, #f3f5f7);
   font-family: var(--font-inter), sans-serif;
 }
 .stamp {
@@ -132,7 +132,7 @@ button.race-action {
   background: transparent;
   flex: 1;
   min-width: 0;
-  color: white;
+  color: var(--theme-fg, white);
   font-size: 16px;
   outline: none;
 }
@@ -162,7 +162,7 @@ button.race-action {
   align-items: center;
   text-align: center;
   font-size: 17px;
-  color: white;
+  color: var(--theme-fg, white);
 }
 .backbar button {
   height: 44px;
@@ -219,7 +219,7 @@ button.race-action {
   flex: 1;
 }
 .track span:not(.bg-gold-500) {
-  background: #3c4859;
+  background: var(--theme-track, #3c4859);
 }
 .health-link {
   display: flex;
@@ -247,7 +247,7 @@ button.race-action {
   border-bottom: 1px solid var(--rule);
 }
 .moves [data-next='true'] {
-  background: #24241f;
+  background: var(--theme-next, #24241f);
   outline: 1px solid var(--accent);
   border-radius: 10px;
   margin-inline: -4px;
@@ -361,13 +361,13 @@ button.race-action {
 .exercise > div:first-child > * {
   border-radius: 30px;
   padding: 8px 16px;
-  background: rgb(8 14 23/0.85);
+  background: rgb(var(--c-ink, 8 14 23) / 0.85);
   font-size: 15px;
   pointer-events: auto;
 }
 .exercise > div:first-child button {
   padding: 10px;
-  color: white;
+  color: var(--theme-fg, white);
 }
 .exercise > div:nth-child(2) {
   padding: 0 0 20px;
@@ -466,7 +466,7 @@ button.race-action {
   font-size: 14px;
 }
 .dock {
-  background: #0e1724;
+  background: var(--theme-nav, #0e1724);
   box-shadow: none;
   border-color: var(--rule);
   backdrop-filter: none;
@@ -529,7 +529,7 @@ button.race-action {
 .coach b,
 .recording strong {
   font-size: 14px;
-  background: #402d39;
+  background: var(--theme-badge, #402d39);
   color: var(--alert);
   padding: 4px 12px;
   border-radius: 6px;
@@ -563,7 +563,7 @@ button.race-action {
 .participation p {
   display: block;
   margin-top: 5px;
-  color: #f3f5f7;
+  color: var(--theme-fg, #f3f5f7);
 }
 .participation > div:last-child p {
   color: var(--alert);
@@ -658,7 +658,7 @@ button.race-action {
   margin-top: 3svh;
 }
 .recording .paper p {
-  color: white;
+  color: var(--theme-fg, white);
   margin-top: 14px;
   line-height: 1.7;
 }
@@ -680,7 +680,7 @@ button.race-action {
   z-index: 1;
   transform: scale(1.25);
   background: var(--alert);
-  outline: 8px solid #402d39;
+  outline: 8px solid var(--theme-badge, #402d39);
   animation: none;
 }
 nav:has(.recording) {
@@ -754,7 +754,7 @@ nav:has(.recording) {
 }
 .review > div:first-child button {
   min-height: 44px;
-  color: white;
+  color: var(--theme-fg, white);
 }
 .summary-list > .split {
   margin-block: 16px 22px;
@@ -783,7 +783,7 @@ nav:has(.recording) {
 }
 .profile b {
   color: var(--alert);
-  background: #402d39;
+  background: var(--theme-badge, #402d39);
   padding: 4px 10px;
   border-radius: 5px;
   margin-right: 8px;
@@ -839,11 +839,11 @@ nav:has(.recording) {
   margin-top: 8px;
 }
 .report-pair .speed {
-  color: white;
+  color: var(--theme-fg, white);
 }
 .report-pair + p {
   font-size: 16px;
-  color: white;
+  color: var(--theme-fg, white);
   padding: 16px 0 6px;
 }
 .bars {
@@ -1185,7 +1185,7 @@ nav:has(.recording) a {
   font-size: 17px;
   font-weight: 700;
   background: var(--tile);
-  color: var(--white, #f3f5f7);
+  color: var(--white, var(--theme-fg, #f3f5f7));
 }
 .score-choice input:checked + span {
   background: var(--gold, #ffd047);

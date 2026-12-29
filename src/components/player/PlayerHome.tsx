@@ -1,4 +1,5 @@
 'use client'
+import { ThemePicker } from '@/components/ui/Theme'
 import { useState, useEffect, useRef } from 'react'
 import { Report } from './Report'
 import { useReport } from './useReport'
@@ -239,7 +240,8 @@ export function PlayerHome({
         <div>
           <header className="split mast">
             <Brand />
-            {name}
+            <span className="min-w-0 truncate">{name}</span>
+            <ThemePicker />
           </header>
           <div className="runner">
             <DateStamp date={day.date} />

@@ -17,41 +17,41 @@ const config: Config = {
       transparent: 'transparent',
       current: 'currentColor',
       inherit: 'inherit',
-      white: '#F3F5F7',
+      white: 'rgb(var(--c-fg, 243 245 247) / <alpha-value>)',
       black: '#000000',
 
       // Navy — 面とテキストのニュートラル軸
       navy: {
-        DEFAULT: '#1C2B3F',
+        DEFAULT: 'rgb(var(--c-tile, 28 43 63) / <alpha-value>)',
         50:  '#F2F4F9',
-        100: '#F3F5F7',
-        200: '#D3DDE9',
-        300: '#BFCADA',
-        400: '#95A6BD',
-        500: '#91A2BB',
-        600: '#293443',
-        700: '#151F2D',
-        800: '#0E1724',
-        900: '#080E17',
+        100: 'rgb(var(--c-fg, 243 245 247) / <alpha-value>)',
+        200: 'rgb(var(--c-sub, 211 221 233) / <alpha-value>)',
+        300: 'rgb(var(--c-sub, 191 202 218) / <alpha-value>)',
+        400: 'rgb(var(--c-muted, 149 166 189) / <alpha-value>)',
+        500: 'rgb(var(--c-muted, 145 162 187) / <alpha-value>)',
+        600: 'rgb(var(--c-rule, 41 52 67) / <alpha-value>)',
+        700: 'rgb(var(--c-paper, 21 31 45) / <alpha-value>)',
+        800: 'rgb(var(--c-nav, 14 23 36) / <alpha-value>)',
+        900: 'rgb(var(--c-ink, 8 14 23) / <alpha-value>)',
       },
 
       // Gold — 一次アクション・現在地・ブランド
       gold: {
-        DEFAULT: '#FFD047',
-        200: '#F9E3A3',
-        300: '#F7D679',
-        400: '#FFD047',
-        500: '#FFD047',
-        600: '#D9A93C',
+        DEFAULT: 'rgb(var(--c-accent, 255 208 71) / <alpha-value>)',
+        200: 'rgb(var(--c-accent, 249 227 163) / <alpha-value>)',
+        300: 'rgb(var(--c-accent, 247 214 121) / <alpha-value>)',
+        400: 'rgb(var(--c-accent, 255 208 71) / <alpha-value>)',
+        500: 'rgb(var(--c-accent, 255 208 71) / <alpha-value>)',
+        600: 'rgb(var(--c-accent, 217 169 60) / <alpha-value>)',
       },
 
       // 白 α レイヤー（許可される 5 値のみ。これ以外は存在しない）
       layer: {
-        3:  'rgb(255 255 255 / 0.03)',
-        5:  'rgb(255 255 255 / 0.05)',
-        6:  'rgb(255 255 255 / 0.06)',
-        10: 'rgb(255 255 255 / 0.10)',
-        20: 'rgb(255 255 255 / 0.20)',
+        3:  'rgb(var(--c-fg, 255 255 255) / 0.03)',
+        5:  'rgb(var(--c-fg, 255 255 255) / 0.05)',
+        6:  'rgb(var(--c-fg, 255 255 255) / 0.06)',
+        10: 'rgb(var(--c-fg, 255 255 255) / 0.10)',
+        20: 'rgb(var(--c-fg, 255 255 255) / 0.20)',
       },
 
       // 暗幕
@@ -61,9 +61,9 @@ const config: Config = {
       },
 
       // 状態色（Tailwind v3 既定値を転記。採用は 4 色相のみ）
-      emerald: { 300: '#6EE7B7', 400: '#65E0BB', 500: '#10B981', 600: '#059669' },
+      emerald: { 300: '#6EE7B7', 400: 'rgb(var(--c-ok, 101 224 187) / <alpha-value>)', 500: '#10B981', 600: '#059669' },
       amber:   { 300: '#FCD34D', 400: '#FBBF24', 500: '#F59E0B', 600: '#D97706' },
-      red:     { 300: '#FCA5A5', 400: '#FF8D7E', 500: '#EF4444', 600: '#DC2626' },
+      red:     { 300: '#FCA5A5', 400: 'rgb(var(--c-alert, 255 141 126) / <alpha-value>)', 500: '#EF4444', 600: '#DC2626' },
       blue:    { 300: '#93C5FD', 400: '#94C4FF', 500: '#3B82F6', 600: '#2563EB' },
     },
 
@@ -112,7 +112,7 @@ const config: Config = {
       e2: '0 4px 12px rgb(0 0 0 / 0.35)',
       e3: '0 12px 32px rgb(0 0 0 / 0.45)',
       e4: '0 24px 64px rgb(0 0 0 / 0.55)',
-      glass: 'inset 0 1px 0 rgb(255 255 255 / 0.06)',
+      glass: 'inset 0 1px 0 rgb(var(--c-fg, 255 255 255) / 0.06)',
       glow: '0 0 20px rgb(242 193 78 / 0.25)',
       'glow-strong': '0 0 32px rgb(242 193 78 / 0.45)',
       'glow-danger': '0 0 24px rgb(248 113 113 / 0.40)',
