@@ -7,6 +7,7 @@ import '@fontsource-variable/jetbrains-mono/wght.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './globals.css'
 import './performance.css'
+import './themes.css'
 
 export const metadata: Metadata = {
   title: 'PHYSIOS',

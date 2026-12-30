@@ -105,7 +105,7 @@ export default async function DashboardPage() {
           <section className="space-y-3">
             <h2 className="text-base font-bold text-white">本日のメニュー配信</h2>
             <List>
-              <ListRow variant="completed">
+              <ListRow variant="completed" className="opacity-100">
                 <span className="min-w-0 flex-1 text-sm text-navy-300">
                   <Num>{b.menuDelivered}</Num> 名に配信済み ・ 実施状況は各選手の「メニュー」で確認
                 </span>
@@ -144,7 +144,7 @@ function StateWord({ tone, gold, children }: { tone?: Signal; gold?: boolean; ch
 function SlotRow({ slot }: { slot: DashboardSlot }) {
   if (slot.state === 'past') {
     return (
-      <ListRow variant="completed">
+      <ListRow variant="completed" className="opacity-100">
         <Num mono className="w-16 shrink-0 text-sm text-navy-400">
           {slot.time}
         </Num>

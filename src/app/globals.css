@@ -85,7 +85,7 @@
   }
 
   ::selection {
-    background-color: rgb(255 208 71 / 0.30);
+    background-color: rgb(var(--c-accent, 255 208 71) / 0.30);
     color: #FFFFFF;
   }
 

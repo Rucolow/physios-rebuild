@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { ThemeProvider } from '@/components/ui/Theme'
 import { notFound } from 'next/navigation'
 import { loadPlayerHome } from '@/lib/playerApp'
 import { PlayerHome } from '@/components/player/PlayerHome'
@@ -10,5 +12,11 @@ export default async function PlayerPage({ params }: { params: Promise<{ token: 
   const player = await loadPlayerHome(token)
   if (!player) notFound()
   const { day, stage } = player
-  return <PlayerHome token={token} name={player.name} day={day} stage={stage} />
+  // 専用リンクそのものはブラウザの設定キーに保存しない。
+  const owner = 'player:' + createHash('sha256').update(token).digest('hex')
+  return (
+    <ThemeProvider key={owner} owner={owner}>
+      <PlayerHome token={token} name={player.name} day={day} stage={stage} />
+    </ThemeProvider>
+  )
 }

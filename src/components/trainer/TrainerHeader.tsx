@@ -1,4 +1,5 @@
 'use client'
+import { ThemePicker } from '@/components/ui/Theme'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Brand } from '@/components/ui/Brand'
@@ -27,11 +28,12 @@ export function TrainerHeader({ trainerName, initials }: { trainerName: string; 
     <header className="trainer-head sticky top-0 z-header flex h-header items-center gap-2 border-b border-layer-5 px-4 shadow-e1 md:px-6">
       <Brand />
       <p className="sr-only">{trainerScreenTitle(pathname)}</p>
+      <ThemePicker />
       <button
         type="button"
         aria-label="文字でメモする"
         onClick={openText}
-        className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-pill text-navy-300 transition-colors duration-fast hover:text-white"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-pill text-navy-300 transition-colors duration-fast hover:text-white"
       >
         <PencilLine size={18} aria-hidden="true" />
       </button>
