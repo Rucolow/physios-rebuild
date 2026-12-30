@@ -24,5 +24,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/|p/|api/p/|api/cron/|c/|icons/|daily/|manifest.webmanifest|favicon.ico).*)'],
+  matcher: ['/((?!_next/|p/|api/p/|api/cron/|c/|icons/|motion/|daily/|manifest.webmanifest|favicon.ico).*)'],
 }

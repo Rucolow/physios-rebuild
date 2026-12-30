@@ -1,4 +1,5 @@
 import 'server-only'
+import { motionUrl } from '@/lib/motion'
 import { weekSince } from '@/lib/date'
 import type { Delivery } from '@/lib/prescribe'
 
@@ -54,7 +55,7 @@ export function toItems(raw: unknown): PlayerDayItem[] {
       reps: i.exercise.default_reps_raw,
       rest: i.exercise.default_rest_raw,
       load: i.exercise.default_load_raw,
-      videoUrl: i.exercise.video_url,
+      videoUrl: motionUrl(i.exercise.video_url),
       ...(i.exercise.trainer_note !== undefined ? { trainerNote: i.exercise.trainer_note } : {}),
       done: !!i.done_at,
     }))

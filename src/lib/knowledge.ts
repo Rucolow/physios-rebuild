@@ -1,5 +1,6 @@
 
 import 'server-only'
+import { motionUrl } from '@/lib/motion'
 import { searchMatches } from '@/lib/search'
 import { adminDb } from '@/lib/supabase/server'
 import type { Trainer } from '@/lib/auth'
@@ -109,7 +110,7 @@ export async function protocolSheet(protocolId: string): Promise<SheetRow[]> {
             reps: e.default_reps_raw,
             load: e.default_load_raw,
             rest: e.default_rest_raw,
-            videoUrl: e.video_url,
+            videoUrl: motionUrl(e.video_url),
             trainerNote: e.trainer_note,
           })),
       }))
