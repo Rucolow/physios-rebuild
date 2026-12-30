@@ -1,3 +1,4 @@
+import { PreviewBootstrap } from '@/components/menu/PreviewBootstrap'
 import { ReportHistory, RotateLink } from './field'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -272,6 +273,7 @@ function Training({ head }: { head: PlayerHead }) {
   return (
     <>
       <PanelTitle>週間メニュー</PanelTitle>
+      {week.days.some(d => d.date === head.today && d.items.length) && <PreviewBootstrap />}
       {week.days.length === 0 ? (
         <p className="text-sm text-navy-400">今週のメニューはまだありません。今の時期が決まると組まれます。</p>
       ) : (
