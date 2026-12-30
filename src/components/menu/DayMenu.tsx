@@ -81,11 +81,11 @@ export function DayMenu({
                       aria-busy={it.saving}
                       aria-label={`${it.name}を${it.done ? '未実施に戻す' : '実施した'}`}
                       onClick={() => onToggle(it)}
-                      className="flex h-14 w-14 shrink-0 items-center justify-center"
+                      className="move-toggle"
                     >
                       <span
                         className={cn(
-                          'flex h-7 w-7 items-center justify-center rounded-pill border-2 transition-colors duration-fast',
+                          'move-circle',
                           it.done ? 'border-emerald-400 bg-emerald-400 text-navy-900' : 'border-navy-500',
                         )}
                       >
@@ -97,7 +97,7 @@ export function DayMenu({
                     type="button"
                     onClick={() => setOpenId(it.id)}
                     className={cn(
-                      'flex min-w-0 flex-1 items-center gap-3 text-left transition-colors duration-fast',
+                      'move-preview',
                       checkable ? 'pr-4' : 'px-4',
                       it.done ? 'py-2.5 hover:bg-layer-5' : 'py-3 hover:bg-layer-10',
                     )}
