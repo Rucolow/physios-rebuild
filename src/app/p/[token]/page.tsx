@@ -1,3 +1,4 @@
+import { PreviewBootstrap } from '@/components/menu/PreviewBootstrap'
 import { createHash } from 'node:crypto'
 import { ThemeProvider } from '@/components/ui/Theme'
 import { notFound } from 'next/navigation'
@@ -16,6 +17,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ token: 
   const owner = 'player:' + createHash('sha256').update(token).digest('hex')
   return (
     <ThemeProvider key={owner} owner={owner}>
+      {day.items?.length ? <PreviewBootstrap /> : null}
       <PlayerHome token={token} name={player.name} day={day} stage={stage} />
     </ThemeProvider>
   )

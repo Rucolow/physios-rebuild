@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn'
 import { Num } from '@/components/ui/Num'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
+import { useEarlyPreview, useNextMotion } from './usePreview'
 import { VideoFrame } from './VideoFrame'
 import type { PlayerDayItem } from '@/lib/playerDay'
 
@@ -38,6 +39,8 @@ export function DayMenu({
   const open = items.find((i) => i.id === openId) ?? null
 
   const next = items.find((i) => !i.done && !stopped.includes(i.id))
+  const menu = useEarlyPreview(setOpenId)
+  useNextMotion(checkable && (!open || open === next) ? next?.videoUrl : null)
   const groups: { column: string; items: PlayerDayItem[] }[] = []
   for (const it of items) {
     const g = groups.at(-1)
@@ -47,7 +50,7 @@ export function DayMenu({
 
   return (
     <>
-      <div className={checkable ? 'workout' : 'space-y-4'}>
+      <div ref={menu} className={checkable ? 'workout' : 'space-y-4'}>
         {groups.map((g, gi) => (
           <div key={`${g.column}-${gi}`} className="space-y-2">
             <div className="split">
@@ -95,6 +98,7 @@ export function DayMenu({
                   )}
                   <button
                     type="button"
+                    value={it.id}
                     onClick={() => setOpenId(it.id)}
                     className={cn(
                       'move-preview',
