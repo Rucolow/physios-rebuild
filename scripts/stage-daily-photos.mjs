@@ -31,19 +31,30 @@ try {
   }
   mkdirSync(dest,{recursive:true})
   const previous = new Set(read(manifest))
+  // AVIF derivatives use the original WebP digest to keep the daily order stable.
+  const avifName = name => name.replace(/\.webp$/, '.avif')
   for (const name of readdirSync(dest)) {
+    if (/^[a-f0-9]{64}\.avif$/.test(name) && previous.has(name.replace(/\.avif$/, '.webp'))) continue
     if (!/^[a-f0-9]{64}\.webp$/.test(name) || !previous.has(name) ||
       hashOf(readFileSync(join(dest,name)))+'.webp' !== name) throw Error('Unmanaged file: '+name)
   }
   for (const [name,bytes] of selected) {
+    const avif = join(dest, avifName(name))
+    if (!existsSync(avif)) {
+      const { default: sharp } = await import('sharp')
+      const data = await sharp(bytes).avif({quality:65, effort:6}).toBuffer()
+      writeFileSync(avif, data, {flag:'wx'})
+    }
     if (!existsSync(join(dest,name))) writeFileSync(join(dest,name),bytes,{flag:'wx'})
   }
   const tmp = manifest+'.tmp'
   writeFileSync(tmp, JSON.stringify([...selected.keys()],null,2)+'\n',{flag:'wx'})
   renameSync(tmp,manifest)
   for(const name of previous) {
-    if (!selected.has(name) && /^[a-f0-9]{64}\.webp$/.test(name) && existsSync(join(dest,name))) {
-      unlinkSync(join(dest,name))
+    if (!selected.has(name) && /^[a-f0-9]{64}\.webp$/.test(name)) {
+      for (const file of [name, avifName(name)]) {
+        if (existsSync(join(dest,file))) unlinkSync(join(dest,file))
+      }
     }
   }
   console.log('Staged '+selected.size+' photos. No deployment.')
