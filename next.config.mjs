@@ -8,7 +8,7 @@ const nextConfig = {
   // 日替わり画像の名前はファイル内容のハッシュ。写真の差し替えで URL も変わる。
   async headers() {
     return [{
-      source: '/daily/:photo([a-f0-9]{64}\\.webp)',
+      source: '/daily/:photo([a-f0-9]{64}\\.(?:webp|avif))',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     }]
   },

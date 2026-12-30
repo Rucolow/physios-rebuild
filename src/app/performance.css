@@ -1220,18 +1220,24 @@ nav:has(.recording) a {
 
 /* Preserve the text column across all themes, including on bright pitches. */
 .runner.daily-photo {
+  --daily-source: var(--daily-photo);
   background-image:
     linear-gradient(90deg, var(--ink) 0, color-mix(in srgb, var(--ink) 93%, transparent) 100px,
       color-mix(in srgb, var(--ink) 79%, transparent) 179px, transparent min(91%, 320px)),
     linear-gradient(var(--ink), transparent 20%, transparent 62%, var(--ink) 98%),
-    var(--daily-photo);
+    var(--daily-source);
 }
 @media (min-width: 460px) {
   .runner.daily-photo {
     background-image:
       linear-gradient(90deg, var(--ink), color-mix(in srgb, var(--ink) 90%, transparent) 195px, transparent 76%),
       linear-gradient(var(--ink), transparent 20%, transparent 62%, var(--ink) 98%),
-      var(--daily-photo);
+      var(--daily-source);
+  }
+}
+@supports (background-image: image-set(url("test.avif") type("image/avif"))) {
+  .runner.daily-photo {
+    --daily-source: image-set(var(--daily-avif) type("image/avif"), var(--daily-photo) type("image/webp"));
   }
 }
 .runner.daily-photo strong:not(:empty) {

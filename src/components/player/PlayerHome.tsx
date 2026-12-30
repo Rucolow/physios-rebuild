@@ -249,7 +249,10 @@ export function PlayerHome({
           </header>
           <div
             className={photo ? 'runner daily-photo' : 'runner'}
-            style={photo ? ({ '--daily-photo': `url("${photo}")` } as CSSProperties) : undefined}
+            style={photo ? ({
+              '--daily-photo': `url("${photo}")`,
+              '--daily-avif': `url("${photo.replace(/\.webp$/, '.avif')}")`,
+            } as CSSProperties) : undefined}
           >
             <DateStamp date={day.date} />
             <h1>{day.rest ? '休みの日' : '今日のメニュー'}</h1>
